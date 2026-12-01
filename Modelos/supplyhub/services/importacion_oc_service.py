@@ -3,6 +3,15 @@ from django.db import transaction
 from supplyhub.models import OrdenCompra, LineaOC
 from .seguimiento_oc_service import normalizar_planta
 
+
+def _limpiar_texto(valor) -> str:
+    """Convierte un valor de celda Excel a str limpio. Devuelve '' para NaN/None/'nan'."""
+    if valor is None or (isinstance(valor, float) and pd.isna(valor)):
+        return ''
+    texto = str(valor).strip()
+    return '' if texto.lower() == 'nan' else texto
+
+
 def importar_oracle_open_po(archivo_excel, usuario_responsable: str) -> dict:
     try:
         df = pd.read_excel(archivo_excel, sheet_name='Data')
@@ -27,12 +36,12 @@ def importar_oracle_open_po(archivo_excel, usuario_responsable: str) -> dict:
                     if not numero_oc or numero_oc == 'nan':
                         continue
 
-                    planta_orig = str(row.get('Ship To Org Name', '')).strip()
+                    planta_orig = _limpiar_texto(row.get('Ship To Org Name'))
                     planta_norm = normalizar_planta(planta_orig)
-                    proveedor = str(row.get('Supplier Name', '')).strip()
-                    comprador = str(row.get('Buyer Full Name', '')).strip()
-                    estatus_auth = str(row.get('Authorization Status', '')).strip()
-                    moneda = str(row.get('C Currency', '')).strip()
+                    proveedor   = _limpiar_texto(row.get('Supplier Name'))
+                    comprador   = _limpiar_texto(row.get('Buyer Full Name'))
+                    estatus_auth = _limpiar_texto(row.get('Authorization Status'))
+                    moneda      = _limpiar_texto(row.get('C Currency'))
                 
                     fecha_creation = row.get('Rel Creation Date')
                     fecha_creacion_po = pd.to_datetime(fecha_creation).date() if pd.notnull(fecha_creation) else None
@@ -44,9 +53,9 @@ def importar_oracle_open_po(archivo_excel, usuario_responsable: str) -> dict:
                             'proveedor': proveedor,
                             'planta_original': planta_orig,
                             'planta_normalizada': planta_norm,
-                            'comprador': comprador if comprador != 'nan' else '',
-                            'estatus_autorizacion': estatus_auth if estatus_auth != 'nan' else '',
-                            'moneda': moneda if moneda != 'nan' else '',
+                            'comprador': comprador,
+                            'estatus_autorizacion': estatus_auth,
+                            'moneda': moneda,
                             'fecha_creacion_po': fecha_creacion_po,
                         }
                     )
@@ -65,7 +74,7 @@ def importar_oracle_open_po(archivo_excel, usuario_responsable: str) -> dict:
                     fecha_need = row.get('Need By Date')
                     fecha_original = pd.to_datetime(fecha_need).date() if pd.notnull(fecha_need) else None
 
-                    correo = str(row.get('Correo Proveedor', '')).strip()
+                    correo = _limpiar_texto(row.get('Correo Proveedor'))
 
                     site = row.get('Supplier Site')
                     if pd.notna(site) and str(site).strip():
@@ -76,15 +85,15 @@ def importar_oracle_open_po(archivo_excel, usuario_responsable: str) -> dict:
                         release=release,
                         numero_linea=num_linea,
                         defaults={
-                            'codigo_articulo': str(row.get('Item', '')).strip(),
-                            'descripcion': str(row.get('Item Description', '')).strip(),
-                            'unidad_medida': str(row.get('Unit Of Measure', '')).strip(),
+                            'codigo_articulo': _limpiar_texto(row.get('Item')),
+                            'descripcion': _limpiar_texto(row.get('Item Description')),
+                            'unidad_medida': _limpiar_texto(row.get('Unit Of Measure')),
                             'ubicacion_entrega': planta_orig,
                             'cantidad_solicitada': cant_sol if pd.notnull(cant_sol) else 0,
                             'cantidad_pendiente': cant_due if pd.notnull(cant_due) else 0,
                             'cantidad_recibida': cant_rec if pd.notnull(cant_rec) else 0,
                             'precio_unitario': unit_price if pd.notnull(unit_price) else 0,
-                            'estatus_necesidad': str(row.get('Status need', '')).strip(),
+                            'estatus_necesidad': _limpiar_texto(row.get('Status need')),
                             'fecha_original': fecha_original,
                             'fecha_comprometida': fecha_original,
                         }
