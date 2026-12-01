@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from supplyhub.models import HistorialSeguimiento, LineaOC, OrdenCompra
 from supplyhub.services.kpis_service import kpis_seguimiento_oc
+from supplyhub.services.exportacion_service import exportar_oc_excel
 from supplyhub.services.permission_guard import supplyhub_route_required
 from supplyhub.services.rfq_capex_service import actor_from_request
 
@@ -289,3 +290,41 @@ def editar_historial_view(request, pk, history_pk):
             messages.success(request,'Corrección guardada. La entrada original se conserva en el historial.')
             return redirect('supplyhub:seguimiento_oc_detalle',pk=pk)
     return render(request,'seguimiento_oc/editar_historial.html',{'form':form,'orden':order,'history':history})
+
+
+@supplyhub_route_required(SEGUIMIENTO_ROUTE)
+def exportar_oc_view(request):
+    """
+    Descarga un archivo Excel con las líneas de OC actualmente filtradas.
+    Acepta los mismos parámetros GET que seguimiento_oc_index
+    (comprador, proveedor, planta). Incluye hoja de resumen por OC.
+    """
+    from django.http import HttpResponse
+    from datetime import datetime
+
+    plantas_raw     = request.GET.getlist('planta')
+    comprador       = (request.GET.get('comprador') or '').strip()[:150]
+    proveedor_param = (request.GET.get('proveedor') or '').strip()[:200]
+
+    ordenes = OrdenCompra.objects.exclude(
+        planta_normalizada=OrdenCompra.PlantaNormalizada.MACIMEX_TENANGO
+    )
+
+    plantas_seleccionadas = [p for p in plantas_raw if p and p != 'TODAS']
+    if plantas_seleccionadas:
+        ordenes = ordenes.filter(planta_normalizada__in=plantas_seleccionadas)
+    if comprador:
+        ordenes = ordenes.filter(comprador__iexact=comprador)
+    if proveedor_param:
+        ordenes = ordenes.filter(proveedor__icontains=proveedor_param)
+
+    xlsx_bytes = exportar_oc_excel(ordenes)
+    fecha = datetime.today().strftime("%Y%m%d")
+    filename = f"Seguimiento_OC_{fecha}.xlsx"
+
+    response = HttpResponse(
+        xlsx_bytes,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response

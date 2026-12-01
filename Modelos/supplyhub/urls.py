@@ -8,6 +8,7 @@ from Controladores.seguimiento_oc_controller import (
     seguimiento_oc_detalle,
     importar_oc_view,
     importar_oc_confirmar,
+    exportar_oc_view,
 )
 from Controladores.rfq_capex_controller import (
     rfq_capex_index,
@@ -17,6 +18,7 @@ from Controladores.rfq_capex_controller import (
     rfq_capex_status,
     rfq_capex_decision,
     rfq_capex_import,
+    rfq_capex_export,
 )
 
 app_name = "supplyhub"
@@ -33,6 +35,7 @@ urlpatterns = [
     path("hub/rfq-capex/", rfq_capex_index, name="rfq_capex_index"),  # alias para templates
     path("hub/rfq-capex/nuevo/", rfq_capex_create, name="rfq_capex_create"),
     path("hub/rfq-capex/importar/", rfq_capex_import, name="importar_rfq_capex"),
+    path("hub/rfq-capex/exportar/", rfq_capex_export, name="exportar_rfq_capex"),
     path("hub/rfq-capex/<int:pk>/", rfq_capex_detail, name="rfq_capex_detail"),
     path("hub/rfq-capex/<int:pk>/editar/", rfq_capex_edit, name="rfq_capex_edit"),
     path("hub/rfq-capex/<int:pk>/estado/", rfq_capex_status, name="rfq_capex_status"),
@@ -42,6 +45,7 @@ urlpatterns = [
     path("hub/seguimiento-oc/", seguimiento_oc_index, name="seguimiento_oc"),
     path("hub/seguimiento-oc/importar/", importar_oc_view, name="importar_oc"),
     path("hub/seguimiento-oc/importar/confirmar/", importar_oc_confirmar, name="importar_oc_confirmar"),
+    path("hub/seguimiento-oc/exportar/", exportar_oc_view, name="exportar_oc"),
     path("hub/seguimiento-oc/inventario/", tracking.importar_min_max_view, name="importar_min_max"),
     path("hub/seguimiento-oc/recordatorios/", tracking.recordatorios_view, name="recordatorios"),
     path("hub/seguimiento-oc/<int:pk>/", seguimiento_oc_detalle, name="seguimiento_oc_detalle"),

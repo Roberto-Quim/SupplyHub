@@ -18,6 +18,7 @@ from supplyhub.services.rfq_capex_service import (
     update_rfq,
 )
 from supplyhub.services.kpis_service import kpis_rfq_capex
+from supplyhub.services.exportacion_service import exportar_rfq_excel
 
 RFQ_ROUTE = "/hub/rfq-capex/"
 
@@ -214,3 +215,44 @@ def rfq_capex_decision(request, pk: int):
     else:
         messages.error(request, "No fue posible actualizar la decisión.")
     return redirect("supplyhub:rfq_capex_detail", pk=pk)
+
+@supplyhub_route_required(RFQ_ROUTE)
+def rfq_capex_export(request):
+    """
+    Descarga un archivo Excel con los RFQ actualmente filtrados.
+    Acepta los mismos parámetros GET que rfq_capex_index (q, estado, planta, decision).
+    """
+    from django.http import HttpResponse
+    from datetime import datetime
+
+    qs = RFQCapex.objects.all()
+
+    query    = (request.GET.get("q")        or "").strip()
+    estado   = (request.GET.get("estado")   or "").strip()
+    planta   = (request.GET.get("planta")   or "").strip()
+    decision = (request.GET.get("decision") or "").strip()
+
+    if query:
+        qs = qs.filter(
+            Q(rfq__icontains=query)
+            | Q(descripcion__icontains=query)
+            | Q(solicitante__icontains=query)
+            | Q(clave_capex__icontains=query)
+        )
+    if estado:
+        qs = qs.filter(estado=estado)
+    if planta:
+        qs = qs.filter(planta=planta)
+    if decision:
+        qs = qs.filter(decision_seguimiento=decision)
+
+    xlsx_bytes = exportar_rfq_excel(qs)
+    fecha = datetime.today().strftime("%Y%m%d")
+    filename = f"RFQ_CAPEX_{fecha}.xlsx"
+
+    response = HttpResponse(
+        xlsx_bytes,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response

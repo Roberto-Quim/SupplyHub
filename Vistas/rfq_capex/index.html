@@ -9,6 +9,7 @@
     </div>
     <div style="display: flex; gap: 0.5rem; align-items: center;">
         <a class="btn-secondary" href="{% url 'supplyhub:importar_rfq_capex' %}">Importar Excel</a>
+        <a class="btn-secondary" href="{% url 'supplyhub:exportar_rfq_capex' %}?q={{ query }}&estado={{ selected_estado }}&planta={{ selected_planta }}&decision={{ selected_decision }}" style="color:#059669; border-color:#059669;">⬇ Exportar Excel</a>
         <a class="primary-link" href="{% url 'supplyhub:rfq_capex_create' %}">+ Nuevo RFQ</a>
     </div>
 </div>
