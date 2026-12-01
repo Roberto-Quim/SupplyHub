@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 
 from supplyhub.models import HistorialSeguimiento, LineaOC, OrdenCompra
+from supplyhub.services.kpis_service import kpis_seguimiento_oc
 from supplyhub.services.permission_guard import supplyhub_route_required
 from supplyhub.services.rfq_capex_service import actor_from_request
 
@@ -68,6 +69,7 @@ def seguimiento_oc_index(request):
         "opciones_plantas": opciones_plantas,
         "comprador": comprador, "proveedor": proveedor,
         "compradores": OrdenCompra.objects.exclude(planta_normalizada='MACIMEX_TENANGO').exclude(comprador='').values_list('comprador',flat=True).distinct().order_by('comprador'),
+        "kpis": kpis_seguimiento_oc(),
     })
 
 
@@ -140,23 +142,53 @@ def seguimiento_oc_detalle(request, pk: int):
 
 @supplyhub_route_required(SEGUIMIENTO_ROUTE)
 def importar_oc_view(request):
-    """Vista para importar reporte Excel QES Open PO"""
-    from supplyhub.forms.seguimiento_oc import ImportarOCForm
-    from supplyhub.services.importacion_oc_service import importar_oracle_open_po
-    form = ImportarOCForm(request.POST or None, request.FILES or None)
-    if request.method == "POST" and form.is_valid():
-        try:
-            resumen = importar_oracle_open_po(form.cleaned_data['archivo'], actor_from_request(request))
-        except (ValueError, OSError):
-            form.add_error('archivo', 'No se pudo leer el archivo Excel.')
-        else:
-            messages.success(request, f"Importación: {resumen['insertados_oc']} órdenes creadas, {resumen['insertados_linea']} partidas creadas, {resumen['actualizados']} actualizadas.")
-            for error in resumen['errores']:
-                messages.error(request, error)
-            return redirect("supplyhub:seguimiento_oc")
+    """Vista para importar reporte Excel QES Open PO - Paso 1: Previsualizar archivo."""
+    if request.method == "POST" and request.FILES.get("archivo"):
+        from supplyhub.services.prevision_oc_service import previsualizar_oracle_open_po
+
+        archivo = request.FILES["archivo"]
+        resultado = previsualizar_oracle_open_po(archivo)
+        request.session["archivo_oc_nombre"] = archivo.name
+        return render(request, "seguimiento_oc/importar_previa.html", {
+            "page_title": "Vista Previa - Importación OC",
+            "registros": resultado["registros"],
+            "resumen": resultado["resumen"],
+            "errores": resultado["errores"],
+        })
+
     return render(request, "seguimiento_oc/importar.html", {
-        "page_title": "Importar QES Open PO", "form": form,
+        "page_title": "Importar QES Open PO",
+        "es_prevision": True,
     })
+
+
+@supplyhub_route_required(SEGUIMIENTO_ROUTE)
+def importar_oc_confirmar(request):
+    """Vista para confirmar importación OC - Paso 2: Re-subir y persistir."""
+    if request.method == "POST" and request.FILES.get("archivo_confirmacion"):
+        from supplyhub.services.importacion_oc_service import importar_oracle_open_po
+
+        try:
+            resumen = importar_oracle_open_po(
+                request.FILES["archivo_confirmacion"],
+                actor_from_request(request),
+            )
+        except (ValueError, OSError):
+            messages.error(request, "No se pudo leer el archivo Excel de confirmación.")
+            return redirect("supplyhub:importar_oc")
+
+        request.session.pop("archivo_oc_nombre", None)
+        messages.success(
+            request,
+            f"Importación completada: {resumen['insertados_oc']} órdenes creadas, "
+            f"{resumen['insertados_linea']} partidas creadas, {resumen['actualizados']} actualizadas.",
+        )
+        for error in resumen.get("errores", []):
+            messages.error(request, error)
+        return redirect("supplyhub:seguimiento_oc")
+
+    messages.error(request, "Debe subir nuevamente el archivo para confirmar la importación.")
+    return redirect("supplyhub:importar_oc")
 
 
 @supplyhub_route_required(SEGUIMIENTO_ROUTE)

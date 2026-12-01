@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from supplyhub.services.importacion_rfq_service import importar_rfq_capex_excel
+from supplyhub.services.prevision_rfq_service import previsualizar_rfq_excel
 
 from supplyhub.forms import RFQCapexForm, RFQDecisionForm, RFQEstadoForm
 from supplyhub.models import RFQCapex
@@ -16,6 +17,7 @@ from supplyhub.services.rfq_capex_service import (
     create_rfq,
     update_rfq,
 )
+from supplyhub.services.kpis_service import kpis_rfq_capex
 
 RFQ_ROUTE = "/hub/rfq-capex/"
 
@@ -23,17 +25,46 @@ RFQ_ROUTE = "/hub/rfq-capex/"
 
 @supplyhub_route_required(RFQ_ROUTE)
 def rfq_capex_import(request):
-    if request.method == "POST" and request.FILES.get("archivo"):
-        try:
-            resumen = importar_rfq_capex_excel(request.FILES["archivo"], actor_from_request(request))
-        except (ValueError, OSError):
-            messages.error(request, "No se pudo leer el archivo Excel.")
-            return render(request, "rfq_capex/importar.html")
-        messages.success(request, f"Importación completada: {resumen['insertados']} creados, {resumen['actualizados']} actualizados.")
-        for error in resumen['errores']:
-            messages.error(request, error)
-        return redirect("supplyhub:rfq_capex_index")
-    return render(request, "rfq_capex/importar.html")
+    """Importación de RFQ/CAPEX en dos pasos: vista previa y confirmación."""
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+
+    if request.method == "POST":
+        # Paso 1: Previsualización sin persistir en BD
+        if request.FILES.get("archivo") and not request.POST.get("confirmar"):
+            prevision = previsualizar_rfq_excel(request.FILES["archivo"])
+            return render(request, "rfq_capex/importar_previa.html", {
+                "page_title": "Vista Previa Importación RFQ/CAPEX",
+                "prevision": prevision,
+                "tiene_errores": prevision["resumen"]["errores"] > 0,
+            })
+
+        # Paso 2: Confirmación con re-subida del archivo revisado
+        if request.FILES.get("archivo_confirmado") and request.POST.get("confirmar"):
+            try:
+                resumen = importar_rfq_capex_excel(
+                    request.FILES["archivo_confirmado"],
+                    actor_from_request(request),
+                )
+            except (ValueError, OSError):
+                messages.error(request, "No se pudo leer el archivo Excel.")
+                return render(request, "rfq_capex/importar.html", {
+                    "page_title": "Importar RFQ / CAPEX desde Excel",
+                })
+            messages.success(
+                request,
+                f"Importación completada: {resumen['insertados']} RFQ creados, "
+                f"{resumen['actualizados']} actualizados.",
+            )
+            for error in resumen.get("errores", []):
+                messages.error(request, error)
+            return redirect("supplyhub:rfq_capex_index")
+
+        messages.error(request, "Selecciona un archivo Excel válido.")
+
+    return render(request, "rfq_capex/importar.html", {
+        "page_title": "Importar RFQ / CAPEX desde Excel",
+    })
 
 @supplyhub_route_required(RFQ_ROUTE)
 def rfq_capex_index(request):
@@ -68,18 +99,7 @@ def rfq_capex_index(request):
         "estado_choices": RFQCapex.Estado.choices,
         "planta_choices": RFQCapex.Planta.choices,
         "decision_choices": RFQCapex.Decision.choices,
-        "stats": {
-            "total": RFQCapex.objects.count(),
-            "pendientes": RFQCapex.objects.filter(
-                decision_seguimiento=RFQCapex.Decision.PENDIENTE
-            ).count(),
-            "cotizacion": RFQCapex.objects.filter(
-                estado=RFQCapex.Estado.COTIZACION
-            ).count(),
-            "concluidas": RFQCapex.objects.filter(
-                estado=RFQCapex.Estado.CONCLUIDA
-            ).count(),
-        },
+        "stats": kpis_rfq_capex(),
     }
     return render(request, "rfq_capex/index.html", context)
 

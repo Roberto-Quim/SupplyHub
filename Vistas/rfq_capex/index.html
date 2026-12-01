@@ -7,14 +7,25 @@
         <h1>RFQ / CAPEX</h1>
         <p class="muted">Solicitudes de cotización para Macimex Tenango y MAQ RA.</p>
     </div>
-    <a class="primary-link" href="{% url 'supplyhub:rfq_capex_create' %}">+ Nuevo RFQ</a>
+    <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <a class="btn-secondary" href="{% url 'supplyhub:importar_rfq_capex' %}">Importar Excel</a>
+        <a class="primary-link" href="{% url 'supplyhub:rfq_capex_create' %}">+ Nuevo RFQ</a>
+    </div>
 </div>
 
 <div class="kpi-grid">
     <div class="q-card kpi"><span class="muted">RFQ registrados</span><strong>{{ stats.total }}</strong></div>
-    <div class="q-card kpi"><span class="muted">Pendientes de decisión</span><strong>{{ stats.pendientes }}</strong></div>
+    <div class="q-card kpi" style="{% if stats.pendientes > 0 %}border-left:3px solid #f59e0b;{% endif %}">
+        <span class="muted">Pendientes de decisión</span>
+        <strong style="{% if stats.pendientes > 0 %}color:#d97706;{% endif %}">{{ stats.pendientes }}</strong>
+    </div>
     <div class="q-card kpi"><span class="muted">En cotización</span><strong>{{ stats.cotizacion }}</strong></div>
-    <div class="q-card kpi"><span class="muted">Concluidos</span><strong>{{ stats.concluidas }}</strong></div>
+    <div class="q-card kpi" style="border-left:3px solid #10b981;"><span class="muted">Concluidos</span><strong style="color:#059669;">{{ stats.concluidas }}</strong></div>
+    <div class="q-card kpi"><span class="muted">Con OC asignada</span><strong>{{ stats.con_oc }}</strong></div>
+    <div class="q-card kpi" style="{% if stats.sin_comparativa > 0 %}border-left:3px solid #f59e0b;{% endif %}">
+        <span class="muted">Sin comparativa</span>
+        <strong style="{% if stats.sin_comparativa > 0 %}color:#d97706;{% endif %}">{{ stats.sin_comparativa }}</strong>
+    </div>
 </div>
 
 <form class="filter-bar" method="get">
