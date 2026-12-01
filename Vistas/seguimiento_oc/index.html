@@ -9,6 +9,9 @@
     </div>
     <div style="display:flex; gap:0.5rem; align-items:center;">
         <a href="{% url 'supplyhub:gmail_index' %}" class="btn-secondary">Correos proveedores</a>
+        <a href="{% url 'supplyhub:alertas_oc' %}" class="btn-secondary" {% if alertas_resumen.total_urgentes > 0 %}style="color:#dc2626; border-color:#dc2626; font-weight:700;"{% endif %}>
+            🔔 Alertas{% if alertas_resumen.total_urgentes > 0 %} ({{ alertas_resumen.total_urgentes }}){% endif %}
+        </a>
         <a href="{% url 'supplyhub:recordatorios' %}" class="btn-secondary">Recordatorios</a>
         <a href="{% url 'supplyhub:importar_min_max' %}" class="btn-secondary">Importar MIN–MAX</a>
         <a href="{% url 'supplyhub:exportar_oc' %}?comprador={{ comprador }}&proveedor={{ proveedor }}" style="padding:0.5rem 1rem; background-color:#059669; color:white; text-decoration:none; border-radius:4px; font-weight:bold;">⬇ Exportar Excel</a>

@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from supplyhub.models import HistorialSeguimiento, LineaOC, OrdenCompra
 from supplyhub.services.kpis_service import kpis_seguimiento_oc
 from supplyhub.services.exportacion_service import exportar_oc_excel
+from supplyhub.services.alertas_service import resumen_alertas
 from supplyhub.services.permission_guard import supplyhub_route_required
 from supplyhub.services.rfq_capex_service import actor_from_request
 
@@ -71,6 +72,7 @@ def seguimiento_oc_index(request):
         "comprador": comprador, "proveedor": proveedor,
         "compradores": OrdenCompra.objects.exclude(planta_normalizada='MACIMEX_TENANGO').exclude(comprador='').values_list('comprador',flat=True).distinct().order_by('comprador'),
         "kpis": kpis_seguimiento_oc(),
+        "alertas_resumen": resumen_alertas(),
     })
 
 
@@ -328,3 +330,17 @@ def exportar_oc_view(request):
     )
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
+
+
+@supplyhub_route_required(SEGUIMIENTO_ROUTE)
+def alertas_oc_view(request):
+    """
+    Vista de alertas internas de líneas de OC por urgencia.
+    No envía email — solo muestra el panel de atención.
+    """
+    from supplyhub.services.alertas_service import alertas_lineas_oc, resumen_alertas
+    return render(request, "seguimiento_oc/alertas.html", {
+        "page_title": "Alertas de Seguimiento OC",
+        "alertas": alertas_lineas_oc(limite=100),
+        "resumen": resumen_alertas(),
+    })

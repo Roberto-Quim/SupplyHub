@@ -257,6 +257,10 @@ GMAIL_REDIRECT_URI = get_env_value('GMAIL_REDIRECT_URI', 'http://127.0.0.1:8000/
 GMAIL_BACKGROUND_SYNC_ENABLED = get_env_bool('GMAIL_BACKGROUND_SYNC_ENABLED', 'False')
 GMAIL_SYNC_INTERVAL_MINUTES = max(1, get_env_int('GMAIL_SYNC_INTERVAL_MINUTES', 15))
 REMINDERS_SEND_ENABLED = get_env_bool('REMINDERS_SEND_ENABLED', 'False')
+# Días de anticipación para generar recordatorio antes de la fecha comprometida.
+# 0 = solo genera cuando la línea ya venció su ventana de 24h (comportamiento original).
+# >0 = también genera si la fecha_comprometida está dentro de REMINDER_ADVANCE_DAYS días.
+REMINDER_ADVANCE_DAYS = max(0, get_env_int('REMINDER_ADVANCE_DAYS', 3))
 EMAIL_BACKEND = get_env_value('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
 EMAIL_HOST = get_env_value('EMAIL_HOST', '')
 EMAIL_PORT = get_env_int('EMAIL_PORT', 587)

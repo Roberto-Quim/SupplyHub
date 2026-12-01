@@ -47,17 +47,28 @@ class Step56IntegrationTests(TestCase):
 
     def test_importacion_oc_http_idempotente_con_release(self):
         url = reverse('supplyhub:importar_oc')
+        confirm_url = reverse('supplyhub:importar_oc_confirmar')
         self.assertContains(self.client.get(url), 'type="file"')
         data = {'Po Number':[200,200], 'Line Number':[1,1], 'Release Number':[1,2], 'Ship To Org Name':['Mac Ra','Mac Ra'], 'Supplier Name':['P','P'], 'Quantity Ordered':[3,4]}
+        preview = self.client.post(url, {'archivo': self.excel(data)})
+        self.assertEqual(preview.status_code, 200)
+        self.assertTemplateUsed(preview, 'seguimiento_oc/importar_previa.html')
+        self.assertEqual(OrdenCompra.objects.filter(numero_oc='200').count(), 0)
         for _ in range(2):
-            self.assertEqual(self.client.post(url, {'archivo':self.excel(data)}).status_code,302)
-        self.assertEqual(OrdenCompra.objects.filter(numero_oc='200').count(),1)
-        self.assertEqual(LineaOC.objects.filter(orden__numero_oc='200').count(),2)
+            self.assertEqual(self.client.post(confirm_url, {'archivo_confirmacion': self.excel(data)}).status_code, 302)
+        self.assertEqual(OrdenCompra.objects.filter(numero_oc='200').count(), 1)
+        self.assertEqual(LineaOC.objects.filter(orden__numero_oc='200').count(), 2)
 
     def test_importacion_rfq_pantalla_y_archivo(self):
         url = reverse('supplyhub:importar_rfq_capex')
         self.assertContains(self.client.get(url), 'type="file"')
-        self.client.post(url, {'archivo':self.excel({'RFQ':[228], 'DESCRIPCION':['Equipo'], 'SOLICITANTE':['Edith'], 'PLANTA':['Ramos']})})
+        payload = {'RFQ':[228], 'DESCRIPCION':['Equipo'], 'SOLICITANTE':['Edith'], 'PLANTA':['Ramos']}
+        preview = self.client.post(url, {'archivo': self.excel(payload, sheet='Sheet1')})
+        self.assertEqual(preview.status_code, 200)
+        self.assertTemplateUsed(preview, 'rfq_capex/importar_previa.html')
+        self.assertFalse(RFQCapex.objects.filter(rfq='228').exists())
+        confirm = self.client.post(url, {'confirmar': '1', 'archivo_confirmado': self.excel(payload, sheet='Sheet1')})
+        self.assertEqual(confirm.status_code, 302)
         self.assertTrue(RFQCapex.objects.filter(rfq='228').exists())
 
     def test_campos_control_se_guardan_al_crear_y_editar(self):

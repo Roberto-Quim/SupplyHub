@@ -144,11 +144,14 @@ def kpis_hub() -> dict:
     KPIs consolidados para la página principal del Hub.
     Une los datos de ambos módulos para el resumen ejecutivo.
     """
+    from supplyhub.services.alertas_service import resumen_alertas
     oc = kpis_seguimiento_oc()
     rfq = kpis_rfq_capex()
+    alertas = resumen_alertas()
     return {
         "oc": oc,
         "rfq": rfq,
-        # Alertas críticas cruzadas para el banner del hub
-        "alertas": oc["criticas"] + rfq["pendientes"],
+        "alertas_oc": alertas,
+        # Banner de alertas críticas cruzadas para el hub
+        "alertas": alertas["total_urgentes"] + rfq["pendientes"],
     }

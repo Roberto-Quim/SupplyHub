@@ -9,6 +9,7 @@ from Controladores.seguimiento_oc_controller import (
     importar_oc_view,
     importar_oc_confirmar,
     exportar_oc_view,
+    alertas_oc_view,
 )
 from Controladores.rfq_capex_controller import (
     rfq_capex_index,
@@ -46,6 +47,7 @@ urlpatterns = [
     path("hub/seguimiento-oc/importar/", importar_oc_view, name="importar_oc"),
     path("hub/seguimiento-oc/importar/confirmar/", importar_oc_confirmar, name="importar_oc_confirmar"),
     path("hub/seguimiento-oc/exportar/", exportar_oc_view, name="exportar_oc"),
+    path("hub/seguimiento-oc/alertas/", alertas_oc_view, name="alertas_oc"),
     path("hub/seguimiento-oc/inventario/", tracking.importar_min_max_view, name="importar_min_max"),
     path("hub/seguimiento-oc/recordatorios/", tracking.recordatorios_view, name="recordatorios"),
     path("hub/seguimiento-oc/<int:pk>/", seguimiento_oc_detalle, name="seguimiento_oc_detalle"),

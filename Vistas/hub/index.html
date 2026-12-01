@@ -31,6 +31,11 @@
                 <h2 style="margin:0.25rem 0 0;">Seguimiento OC</h2>
             </div>
             <a href="{% url 'supplyhub:seguimiento_oc' %}" style="font-size:0.875rem; color:#10b981; font-weight:600; text-decoration:none;">Ver módulo →</a>
+            {% if kpis.alertas_oc.total_urgentes > 0 %}
+            <a href="{% url 'supplyhub:alertas_oc' %}" style="font-size:0.8125rem; background:#fef2f2; color:#dc2626; font-weight:700; padding:0.25rem 0.625rem; border-radius:9999px; text-decoration:none; border:1px solid #fecaca;">
+                🔔 {{ kpis.alertas_oc.total_urgentes }} alerta{% if kpis.alertas_oc.total_urgentes != 1 %}s{% endif %}
+            </a>
+            {% endif %}
         </div>
         <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:0.75rem;">
             <div style="padding:0.875rem; background:#f9fafb; border-radius:6px;">

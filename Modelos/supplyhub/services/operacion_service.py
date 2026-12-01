@@ -12,20 +12,43 @@ from .administracion_service import record_error
 def generate_reminders(now=None):
     now = now or timezone.now()
     generated = 0
+    advance_days = getattr(settings, 'REMINDER_ADVANCE_DAYS', 3)
+    hoy = now.astimezone(timezone.get_current_timezone()).date()
+
     candidates = LineaOC.objects.exclude(orden__planta_normalizada='MACIMEX_TENANGO').filter(
         orden__estado='ABIERTA', cantidad_pendiente__gt=0).exclude(estado_entrega__in=['ENTREGADA','CANCELADA'])
+
     for candidate in candidates.iterator():
         with transaction.atomic():
             line = LineaOC.objects.select_for_update().get(pk=candidate.pk)
+
+            # ── Criterio 1: ventana de 24h desde última interacción (comportamiento original) ──
             due = line.proximo_recordatorio or (line.ultima_interaccion + timedelta(hours=24) if line.ultima_interaccion else now)
-            if due > now:
+            ventana_vencida = due <= now
+
+            # ── Criterio 2: proximidad a fecha comprometida/revisada/original ──
+            fecha_referencia = line.fecha_revisada or line.fecha_comprometida or line.fecha_original
+            cerca_de_vencimiento = False
+            if advance_days > 0 and fecha_referencia:
+                dias_restantes = (fecha_referencia - hoy).days
+                cerca_de_vencimiento = 0 <= dias_restantes <= advance_days
+
+            if not (ventana_vencida or cerca_de_vencimiento):
                 continue
-            # Una fila por partida y día; repetir la tarea no vuelve a encolarla.
-            slot = now.astimezone(timezone.get_current_timezone()).date().isoformat()
-            _, created = RecordatorioOC.objects.get_or_create(clave_idempotencia=f'{line.pk}:{slot}', defaults={'linea':line, 'fecha_programada':now})
+
+            # Idempotencia: una sola entrada por línea por día
+            slot = hoy.isoformat()
+            _, created = RecordatorioOC.objects.get_or_create(
+                clave_idempotencia=f'{line.pk}:{slot}',
+                defaults={'linea': line, 'fecha_programada': now}
+            )
             generated += created
-            line.proximo_recordatorio = now + timedelta(hours=24)
-            line.save(update_fields=['proximo_recordatorio'])
+
+            # Avanzar la ventana sólo si fue el criterio de 24h (no para proximidad de fecha)
+            if ventana_vencida:
+                line.proximo_recordatorio = now + timedelta(hours=24)
+                line.save(update_fields=['proximo_recordatorio'])
+
     return generated
 
 
