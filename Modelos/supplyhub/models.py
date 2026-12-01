@@ -22,7 +22,7 @@ class OrdenCompra(models.Model):
     numero_oc = models.CharField(max_length=50, db_index=True)
     proveedor = models.CharField(max_length=200)
     supplier_site = models.CharField(max_length=200, blank=True, null=True)
-    planta_original = models.CharField(max_length=200)
+    planta_original = models.CharField(max_length=200, blank=True, default='')
     fecha_creacion_po = models.DateField(null=True, blank=True)
     comprador = models.CharField(max_length=150, blank=True, default='')
     estatus_autorizacion = models.CharField(max_length=50, blank=True, default='')
