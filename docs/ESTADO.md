@@ -1,6 +1,6 @@
-# Estado de la entrega — 16 de octubre de 2026
+# Estado de la entrega — 7 de diciembre de 2026
 
-Rama de entrega: feat/8.5, sobre f1cee3d (Feat 8). main permanece sin cambios.
+Rama de entrega: `feat/consolidacion-integral` (Fases A–F), lista para fusión hacia `main`.
 
 ## Implementado
 
@@ -14,9 +14,13 @@ Rama de entrega: feat/8.5, sobre f1cee3d (Feat 8). main permanece sin cambios.
 - Cola diaria de recordatorios, aprobación humana, SMTP opt-in y ejecutor programable; consulta Gmail periódica opt-in.
 - Migración 0009 aditiva, prueba de compatibilidad con el esquema divergente de auditoría y workflow de CI.
 
+- **FASE F (Hardening final):**
+  - `Otros/config/settings.py`: `DEBUG` por defecto en `"False"`, `DJANGO_SECRET_KEY` obligatorio cuando `DEBUG=False` (`ImproperlyConfigured` si falta), `AD_LDAP_TLS_VALIDATE` por defecto en `"required"`, y headers SSL/HSTS (`SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_HSTS_SECONDS=31536000`, `SECURE_HSTS_INCLUDE_SUBDOMAINS`, `SECURE_HSTS_PRELOAD`) activos por defecto cuando `DEBUG=False`.
+  - Validación regex (`validate_sp_name` en `Modelos/supplyhub/security/env.py`) aplicada antes de cada `EXEC` de Stored Procedures en `payroll_connection.py`, `dataanalytics_access_service.py` y `dataanalytics_permissions_service.py`, con comportamiento fail-closed y pruebas en `tests/test_security_hardening.py`.
+
 ## Validación
 
-Suite final completa: **85/85 pruebas aprobadas** en SQLite, incluidas las regresiones de IDs inválidos. `check` sin errores, `makemigrations --check --dry-run` sin cambios pendientes y revisión de espacios sin errores.
+Suite final completa: **191/191 pruebas aprobadas** en SQLite (187 existentes + 4 de hardening SP), `manage.py check --deploy` sin incidencias (`0 silenced`) con variables de producción y `makemigrations --check --dry-run` sin cambios pendientes.
 
 Los tests usan SQLite y ejemplos sintéticos; Google/SMTP/DataAnalytics se simulan. Se verifican permisos, CSRF, aislamiento por dueño, importaciones, transacciones con rollback, historial, recordatorios e integridad de migración. La referencia corporativa y sources no se modificaron.
 
