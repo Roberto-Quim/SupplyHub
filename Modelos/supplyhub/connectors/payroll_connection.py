@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 
-from supplyhub.security.env import get_env_bool, get_env_int, get_env_value
+from supplyhub.security.env import get_env_bool, get_env_int, get_env_value, validate_sp_name
 
 logger = logging.getLogger("supplyhub")
 
@@ -44,6 +44,7 @@ def validate_payroll_login(employee_number: str, password: str) -> str | None:
 
     conn = None
     try:
+        sp = validate_sp_name(sp)
         conn = _connection()
         cur = conn.cursor()
         # Contraseña enviada como parámetro; nunca se concatena ni se registra.
@@ -70,6 +71,7 @@ def get_payroll_worker_data(employee_number: str) -> dict:
 
     conn = None
     try:
+        sp = validate_sp_name(sp)
         conn = _connection()
         cur = conn.cursor()
         cur.execute(f"EXEC {sp} ?", (employee_number,))

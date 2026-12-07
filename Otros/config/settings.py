@@ -3,6 +3,7 @@
 Paso 3: identidad corporativa basada en nómina, Google OAuth listo para activar,
 menú HUB/Administración y autorización por rutas.
 """
+import sys
 from pathlib import Path
 
 try:
@@ -15,12 +16,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 from supplyhub.security.env import get_env_bool, get_env_int, get_env_value  # noqa: E402
 
-SECRET_KEY = get_env_value(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-supplyhub-development-only",
-    strip=False,
-)
-DEBUG = get_env_bool("DJANGO_DEBUG", "True")
+DEBUG = get_env_bool("DJANGO_DEBUG", "False")
+
+SECRET_KEY = get_env_value("DJANGO_SECRET_KEY", "", strip=False)
+if not SECRET_KEY:
+    if DEBUG or "test" in sys.argv:
+        from django.core.management.utils import get_random_secret_key
+
+        SECRET_KEY = get_random_secret_key()
+    else:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY es obligatorio cuando DEBUG=False."
+        )
 
 _allowed = get_env_value("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 ALLOWED_HOSTS = [item.strip() for item in _allowed.split(",") if item.strip()]
@@ -67,7 +76,7 @@ AD_LDAP_USER_SEARCH_FILTER = get_env_value(
 )
 AD_LDAP_USE_SSL = get_env_bool("AD_LDAP_USE_SSL", "True")
 AD_LDAP_START_TLS = get_env_bool("AD_LDAP_START_TLS", "False")
-AD_LDAP_TLS_VALIDATE = get_env_value("AD_LDAP_TLS_VALIDATE", "none").lower()
+AD_LDAP_TLS_VALIDATE = get_env_value("AD_LDAP_TLS_VALIDATE", "required").lower()
 
 PAYROLL_AUTH_ENABLED = get_env_bool("PAYROLL_AUTH_ENABLED", "False")
 
@@ -220,14 +229,17 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
-SECURE_SSL_REDIRECT = get_env_bool("DJANGO_SECURE_SSL_REDIRECT", "False")
-SESSION_COOKIE_SECURE = get_env_bool("DJANGO_SESSION_COOKIE_SECURE", "False")
-CSRF_COOKIE_SECURE = get_env_bool("DJANGO_CSRF_COOKIE_SECURE", "False")
-SECURE_HSTS_SECONDS = get_env_int("DJANGO_SECURE_HSTS_SECONDS", 0)
-SECURE_HSTS_INCLUDE_SUBDOMAINS = get_env_bool(
-    "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", "False"
+_secure_default = "False" if DEBUG else "True"
+SECURE_SSL_REDIRECT = get_env_bool("DJANGO_SECURE_SSL_REDIRECT", _secure_default)
+SESSION_COOKIE_SECURE = get_env_bool("DJANGO_SESSION_COOKIE_SECURE", _secure_default)
+CSRF_COOKIE_SECURE = get_env_bool("DJANGO_CSRF_COOKIE_SECURE", _secure_default)
+SECURE_HSTS_SECONDS = get_env_int(
+    "DJANGO_SECURE_HSTS_SECONDS", 0 if DEBUG else 31536000
 )
-SECURE_HSTS_PRELOAD = get_env_bool("DJANGO_SECURE_HSTS_PRELOAD", "False")
+SECURE_HSTS_INCLUDE_SUBDOMAINS = get_env_bool(
+    "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", _secure_default
+)
+SECURE_HSTS_PRELOAD = get_env_bool("DJANGO_SECURE_HSTS_PRELOAD", _secure_default)
 
 LOGGING = {
     "version": 1,
