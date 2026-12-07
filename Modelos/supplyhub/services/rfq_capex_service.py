@@ -8,6 +8,9 @@ from django.db import transaction
 from supplyhub.models import HistorialDecisionRFQ, HistorialEstadoRFQ, RFQCapex
 
 
+CONTROL_FIELDS = ('comparativa', 'proveedor_seleccionado', 'numero_oc', 'fecha_oc', 'fecha_tentativa_entrega', 'fecha_entrega', 'en_tiempo', 'tiempo_total')
+
+
 def _plain(value: str) -> str:
     value = unicodedata.normalize("NFKD", value or "")
     value = "".join(ch for ch in value if not unicodedata.combining(ch))
@@ -23,7 +26,8 @@ def normalize_plant(raw: str) -> str | None:
     if "tenango" in value:
         return RFQCapex.Planta.MACIMEX_TENANGO
     if (
-        "maq ra" in value
+        value in {"ramos", "ira", "mcm", "maq_ra"}
+        or "maq ra" in value
         or "maquinados ramos" in value
         or "ramos arizpe" in value
         or value == "maqra"
@@ -64,6 +68,10 @@ def create_rfq(*, cleaned_data: dict, actor: str) -> RFQCapex:
         creado_por=actor,
         actualizado_por=actor,
     )
+    for field in CONTROL_FIELDS:
+        if field in cleaned_data:
+            setattr(rfq, field, cleaned_data[field])
+    rfq.save()
     HistorialEstadoRFQ.objects.create(
         rfq=rfq,
         estado_anterior="",
@@ -93,7 +101,11 @@ def update_rfq(*, instance: RFQCapex, cleaned_data: dict, actor: str) -> RFQCape
         "clave_capex",
         "tipo_capex",
     ):
-        setattr(instance, field, cleaned_data.get(field))
+        if field in cleaned_data:
+            setattr(instance, field, cleaned_data[field])
+    for field in CONTROL_FIELDS:
+        if field in cleaned_data:
+            setattr(instance, field, cleaned_data[field])
     instance.planta_origen = dict(RFQCapex.Planta.choices).get(
         instance.planta, instance.planta
     )
@@ -137,18 +149,21 @@ def change_decision(
     new_decision: str,
     actor: str,
     reason: str = "",
+    selected_supplier: str | None = None,
 ) -> RFQCapex:
     valid = {value for value, _ in RFQCapex.Decision.choices}
     if new_decision not in valid:
         raise ValueError("Decisión RFQ no válida.")
     previous = instance.decision_seguimiento
-    if previous == new_decision:
+    supplier_changed = selected_supplier is not None and selected_supplier != instance.proveedor_seleccionado
+    if previous == new_decision and not supplier_changed:
         return instance
-
+    if selected_supplier is not None:
+        instance.proveedor_seleccionado = selected_supplier
     instance.decision_seguimiento = new_decision
     instance.actualizado_por = actor
     instance.save(
-        update_fields=("decision_seguimiento", "actualizado_por", "actualizado_en")
+        update_fields=("decision_seguimiento", "proveedor_seleccionado", "actualizado_por", "actualizado_en")
     )
     HistorialDecisionRFQ.objects.create(
         rfq=instance,

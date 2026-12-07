@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">HUB · Compras Indirectas</p>
+        <h1>{{ page_title }}</h1>
+        <p class="muted">Líneas de OC que requieren atención inmediata, ordenadas por urgencia.</p>
+    </div>
+    <div style="display:flex; gap:0.5rem; align-items:center;">
+        <a href="{% url 'supplyhub:recordatorios' %}" class="btn-secondary">Gestionar Recordatorios</a>
+        <a href="{% url 'supplyhub:seguimiento_oc' %}" class="btn-secondary">← Volver al listado</a>
+    </div>
+</div>
+
+<!-- Resumen por nivel -->
+<div class="kpi-grid" style="margin-bottom:1.5rem;">
+    <div class="q-card kpi" style="border-left:3px solid #7f1d1d;">
+        <span class="muted">🔴 Críticas (+15 días)</span>
+        <strong style="color:#991b1b;">{{ resumen.critica }}</strong>
+    </div>
+    <div class="q-card kpi" style="border-left:3px solid #ef4444;">
+        <span class="muted">🟠 Altas (vencidas)</span>
+        <strong style="color:#dc2626;">{{ resumen.alta }}</strong>
+    </div>
+    <div class="q-card kpi" style="border-left:3px solid #f59e0b;">
+        <span class="muted">🟡 Medias (≤3 días)</span>
+        <strong style="color:#d97706;">{{ resumen.media }}</strong>
+    </div>
+    <div class="q-card kpi" style="border-left:3px solid #3b82f6;">
+        <span class="muted">🔵 Bajas (4-7 días)</span>
+        <strong style="color:#2563eb;">{{ resumen.baja }}</strong>
+    </div>
+</div>
+
+{% if not alertas %}
+<div class="q-card" style="text-align:center; padding:3rem; color:#6b7280;">
+    <p style="font-size:1.5rem; margin-bottom:0.5rem;">✅</p>
+    <p>Sin alertas activas. Todas las líneas pendientes están en tiempo.</p>
+</div>
+{% else %}
+<div class="table-wrap" style="max-height:600px; overflow-y:auto;">
+<table>
+    <thead style="position:sticky; top:0; background:white; z-index:10;">
+        <tr>
+            <th>Urgencia</th>
+            <th>OC #</th>
+            <th>Release</th>
+            <th>Línea</th>
+            <th>Descripción</th>
+            <th>Proveedor</th>
+            <th>Fecha Referencia</th>
+            <th>Estado</th>
+            <th>Correo</th>
+            <th>Acción</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for a in alertas %}
+    <tr style="
+        {% if a.urgencia == 'critica' %}background:#fef2f2;{% endif %}
+        {% if a.urgencia == 'alta' %}background:#fff7ed;{% endif %}
+        {% if a.urgencia == 'media' %}background:#fffbeb;{% endif %}
+        {% if a.urgencia == 'baja' %}background:#eff6ff;{% endif %}
+    ">
+        <td>
+            {% if a.urgencia == 'critica' %}
+                <span class="pill pill-danger" title="{{ a.etiqueta }}">🔴 Crítica</span>
+            {% elif a.urgencia == 'alta' %}
+                <span class="pill" style="background:#fee2e2;color:#991b1b;" title="{{ a.etiqueta }}">🟠 Alta</span>
+            {% elif a.urgencia == 'media' %}
+                <span class="pill pill-warning" title="{{ a.etiqueta }}">🟡 Media</span>
+            {% elif a.urgencia == 'baja' %}
+                <span class="pill" style="background:#dbeafe;color:#1d4ed8;" title="{{ a.etiqueta }}">🔵 Baja</span>
+            {% else %}
+                <span class="pill">Info</span>
+            {% endif %}
+            <div style="font-size:0.75rem; color:#6b7280; margin-top:2px;">{{ a.etiqueta }}</div>
+        </td>
+        <td><strong>{{ a.linea.orden.numero_oc }}</strong></td>
+        <td>{{ a.linea.release|default:"—" }}</td>
+        <td>{{ a.linea.numero_linea }}</td>
+        <td style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"
+            title="{{ a.linea.descripcion }}">{{ a.linea.descripcion }}</td>
+        <td>{{ a.linea.orden.proveedor }}</td>
+        <td>
+            {% with ref=a.linea.fecha_revisada|default:a.linea.fecha_comprometida|default:a.linea.fecha_original %}
+            {{ ref|default:"—" }}
+            {% endwith %}
+        </td>
+        <td>
+            <span class="pill {% if a.linea.cantidad_pendiente > 0 %}pill-warning{% endif %}">
+                Pend: {{ a.linea.cantidad_pendiente }}
+            </span>
+        </td>
+        <td>
+            {% if a.correo_ok %}
+                <span style="color:#059669; font-size:0.85rem;">✓ {{ a.linea.correo_proveedor }}</span>
+            {% else %}
+                <span style="color:#dc2626; font-size:0.85rem;">✗ Sin correo</span>
+            {% endif %}
+        </td>
+        <td>
+            <a href="{% url 'supplyhub:seguimiento_oc_detalle' pk=a.linea.orden.pk %}"
+               style="color:#e6007e; font-weight:bold; text-decoration:none; white-space:nowrap;">
+                Ver detalle →
+            </a>
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endif %}
+
+{% endblock %}

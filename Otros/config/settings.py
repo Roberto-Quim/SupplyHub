@@ -3,6 +3,7 @@
 Paso 3: identidad corporativa basada en nómina, Google OAuth listo para activar,
 menú HUB/Administración y autorización por rutas.
 """
+import sys
 from pathlib import Path
 
 try:
@@ -15,12 +16,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 from supplyhub.security.env import get_env_bool, get_env_int, get_env_value  # noqa: E402
 
-SECRET_KEY = get_env_value(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-supplyhub-development-only",
-    strip=False,
-)
-DEBUG = get_env_bool("DJANGO_DEBUG", "True")
+DEBUG = get_env_bool("DJANGO_DEBUG", "False")
+
+SECRET_KEY = get_env_value("DJANGO_SECRET_KEY", "", strip=False)
+if not SECRET_KEY:
+    if DEBUG or "test" in sys.argv:
+        from django.core.management.utils import get_random_secret_key
+
+        SECRET_KEY = get_random_secret_key()
+    else:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY es obligatorio cuando DEBUG=False."
+        )
 
 _allowed = get_env_value("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 ALLOWED_HOSTS = [item.strip() for item in _allowed.split(",") if item.strip()]
@@ -67,7 +76,7 @@ AD_LDAP_USER_SEARCH_FILTER = get_env_value(
 )
 AD_LDAP_USE_SSL = get_env_bool("AD_LDAP_USE_SSL", "True")
 AD_LDAP_START_TLS = get_env_bool("AD_LDAP_START_TLS", "False")
-AD_LDAP_TLS_VALIDATE = get_env_value("AD_LDAP_TLS_VALIDATE", "none").lower()
+AD_LDAP_TLS_VALIDATE = get_env_value("AD_LDAP_TLS_VALIDATE", "required").lower()
 
 PAYROLL_AUTH_ENABLED = get_env_bool("PAYROLL_AUTH_ENABLED", "False")
 
@@ -91,6 +100,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "supplyhub.services.error_middleware.ErrorLoggingMiddleware",
+    "supplyhub.services.session_middleware.CorporateSessionMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -218,14 +229,17 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
-SECURE_SSL_REDIRECT = get_env_bool("DJANGO_SECURE_SSL_REDIRECT", "False")
-SESSION_COOKIE_SECURE = get_env_bool("DJANGO_SESSION_COOKIE_SECURE", "False")
-CSRF_COOKIE_SECURE = get_env_bool("DJANGO_CSRF_COOKIE_SECURE", "False")
-SECURE_HSTS_SECONDS = get_env_int("DJANGO_SECURE_HSTS_SECONDS", 0)
-SECURE_HSTS_INCLUDE_SUBDOMAINS = get_env_bool(
-    "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", "False"
+_secure_default = "False" if DEBUG else "True"
+SECURE_SSL_REDIRECT = get_env_bool("DJANGO_SECURE_SSL_REDIRECT", _secure_default)
+SESSION_COOKIE_SECURE = get_env_bool("DJANGO_SESSION_COOKIE_SECURE", _secure_default)
+CSRF_COOKIE_SECURE = get_env_bool("DJANGO_CSRF_COOKIE_SECURE", _secure_default)
+SECURE_HSTS_SECONDS = get_env_int(
+    "DJANGO_SECURE_HSTS_SECONDS", 0 if DEBUG else 31536000
 )
-SECURE_HSTS_PRELOAD = get_env_bool("DJANGO_SECURE_HSTS_PRELOAD", "False")
+SECURE_HSTS_INCLUDE_SUBDOMAINS = get_env_bool(
+    "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", _secure_default
+)
+SECURE_HSTS_PRELOAD = get_env_bool("DJANGO_SECURE_HSTS_PRELOAD", _secure_default)
 
 LOGGING = {
     "version": 1,
@@ -244,3 +258,28 @@ LOGGING = {
         },
     },
 }
+
+# Conexión de buzones; independiente del inicio de sesión Google.
+GMAIL_ENABLED = get_env_bool('GMAIL_ENABLED', 'False')
+GMAIL_CLIENT_ID = get_env_value('GMAIL_CLIENT_ID', '')
+GMAIL_CLIENT_SECRET = get_env_value('GMAIL_CLIENT_SECRET', '', strip=False)
+GMAIL_REDIRECT_URI = get_env_value('GMAIL_REDIRECT_URI', 'http://127.0.0.1:8000/hub/correos/callback/')
+
+# Trabajos opt-in. Ninguna ejecución web instala una tarea ni envía recordatorios.
+GMAIL_BACKGROUND_SYNC_ENABLED = get_env_bool('GMAIL_BACKGROUND_SYNC_ENABLED', 'False')
+GMAIL_SYNC_INTERVAL_MINUTES = max(1, get_env_int('GMAIL_SYNC_INTERVAL_MINUTES', 15))
+REMINDERS_SEND_ENABLED = get_env_bool('REMINDERS_SEND_ENABLED', 'False')
+# Días de anticipación para generar recordatorio antes de la fecha comprometida.
+# 0 = solo genera cuando la línea ya venció su ventana de 24h (comportamiento original).
+# >0 = también genera si la fecha_comprometida está dentro de REMINDER_ADVANCE_DAYS días.
+REMINDER_ADVANCE_DAYS = max(0, get_env_int('REMINDER_ADVANCE_DAYS', 3))
+EMAIL_BACKEND = get_env_value('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = get_env_value('EMAIL_HOST', '')
+EMAIL_PORT = get_env_int('EMAIL_PORT', 587)
+EMAIL_USE_TLS = get_env_bool('EMAIL_USE_TLS', 'True')
+EMAIL_HOST_USER = get_env_value('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = get_env_value('EMAIL_HOST_PASSWORD', '', strip=False)
+EMAIL_TIMEOUT = 30
+DEFAULT_FROM_EMAIL = get_env_value('DEFAULT_FROM_EMAIL', '')
+
+SUPPLYHUB_REVALIDATE_SESSION = True

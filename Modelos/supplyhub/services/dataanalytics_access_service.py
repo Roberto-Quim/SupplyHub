@@ -10,6 +10,8 @@ import logging
 
 from django.conf import settings
 
+from supplyhub.security.env import validate_sp_name
+
 logger = logging.getLogger("supplyhub")
 
 TIPO_NOMINA = 1
@@ -44,9 +46,8 @@ def corporate_username(*, id_usuario=0, no_nomina: str = "") -> str:
     payroll = normalize_payroll(no_nomina)
     if payroll:
         return payroll
-    if getattr(settings, "CORPORATE_USERNAME_IS_PAYROLL", True):
-        return normalize_payroll(id_usuario)
-    return normalize_payroll(id_usuario)
+    # IdUsuario identifica la asignación de acceso, no el número de nómina.
+    return ""
 
 
 def _fetch_row(cursor):
@@ -73,10 +74,10 @@ def validate_user(
         conn = get_dataanalytics_conn()
         cur = conn.cursor()
         if metodo_acceso is not None:
-            sp = settings.DATAANALYTICS_SP_VALIDATE_METHOD
+            sp = validate_sp_name(settings.DATAANALYTICS_SP_VALIDATE_METHOD)
             cur.execute(f"EXEC {sp} ?, ?, ?", (metodo_acceso, no_nomina, correo))
         else:
-            sp = settings.DATAANALYTICS_SP_VALIDATE
+            sp = validate_sp_name(settings.DATAANALYTICS_SP_VALIDATE)
             sql = (
                 "DECLARE @IdU INT = 0, @IdP INT = 0;"
                 f"EXEC {sp} @TipoAcceso=?, @NoNomina=?, @Correo=?, "
@@ -116,7 +117,7 @@ def log_access(
     try:
         conn = get_dataanalytics_conn()
         cur = conn.cursor()
-        sp = settings.DATAANALYTICS_SP_ADD_ACCESS
+        sp = validate_sp_name(settings.DATAANALYTICS_SP_ADD_ACCESS)
         sql = (
             "DECLARE @R BIT = 0;"
             f"EXEC {sp} @IdUsuario=?, @NoNomina=?, @Correo=?, @Acceso=?, "
@@ -199,3 +200,17 @@ def clear_session_identity(session) -> None:
     for key in SESSION_KEYS:
         session.pop(key, None)
     session.pop("payroll_worker", None)
+
+
+def resolve_assignment_payroll(id_usuario, id_perfil, *, correo='', no_nomina=''):
+    """Resuelve la nómina real sin interpretar el ID de la asignación como identidad."""
+    from .da_admin.dataanalytics_user_admin_service import get_user_by_id
+    assignment = get_user_by_id(id_usuario)
+    if not assignment or not assignment['activo'] or assignment['id_perfil'] != id_perfil:
+        return ''
+    if correo and assignment['correo'].strip().casefold() != correo.strip().casefold():
+        return ''
+    payroll = normalize_payroll(assignment['no_nomina'])
+    if no_nomina and payroll != normalize_payroll(no_nomina):
+        return ''
+    return payroll

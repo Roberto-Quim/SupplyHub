@@ -6,14 +6,9 @@ __all__ = ["RFQCapex", "HistorialEstadoRFQ", "HistorialDecisionRFQ"]
 
 from django.db import models
 from django.utils import timezone
+from .domain.administracion import DevPerfil, DevModulo, DevAsignacion, SupplierSite, ErrorLog, AuditoriaAdministracion
 from .domain.rfq_capex import RFQCapex
 
-# --- MODELOS EXISTENTES DE FEAT 4 ---
-# (Asegúrate de tener aquí tu clase RFQCapex original y sus historiales)
-# class RFQCapex(models.Model):
-#     ...
-
-# --- NUEVOS MODELOS DE FEAT 5 ---
 class OrdenCompra(models.Model):
     class EstadoOC(models.TextChoices):
         ABIERTA = "ABIERTA", "Abierta"
@@ -27,7 +22,7 @@ class OrdenCompra(models.Model):
     numero_oc = models.CharField(max_length=50, db_index=True)
     proveedor = models.CharField(max_length=200)
     supplier_site = models.CharField(max_length=200, blank=True, null=True)
-    planta_original = models.CharField(max_length=200)
+    planta_original = models.CharField(max_length=200, blank=True, default='')
     fecha_creacion_po = models.DateField(null=True, blank=True)
     comprador = models.CharField(max_length=150, blank=True, default='')
     estatus_autorizacion = models.CharField(max_length=50, blank=True, default='')
@@ -62,7 +57,6 @@ class LineaOC(models.Model):
         CANCELADA = "CANCELADA", "Cancelada"
 
     orden = models.ForeignKey(OrdenCompra, on_delete=models.CASCADE, related_name="lineas")
-    release = models.CharField(max_length=50, blank=True, default="")
     numero_linea = models.CharField(max_length=50)
     codigo_articulo = models.CharField(max_length=100)
     descripcion = models.TextField()
@@ -121,9 +115,14 @@ class HistorialSeguimiento(models.Model):
     fuente = models.CharField(max_length=20, choices=Fuente.choices, default=Fuente.MANUAL)
     
     fecha_revisada_propuesta = models.DateField(null=True, blank=True)
+    fecha_revisada_anterior = models.DateField(null=True, blank=True)
     estado_validacion = models.BooleanField(default=True)
     
     fecha_registro = models.DateTimeField(auto_now_add=True)
+    activo = models.BooleanField(default=True)
+    anulado_en = models.DateTimeField(null=True, blank=True)
+    anulado_por = models.CharField(max_length=100, blank=True)
+    motivo_anulacion = models.CharField(max_length=500, blank=True)
 
     class Meta:
         ordering = ['-fecha_registro']
@@ -135,6 +134,8 @@ class RecordatorioOC(models.Model):
         GENERADO = "GENERADO", "Generado"
         ENVIADO = "ENVIADO", "Enviado"
         OMITIDO = "OMITIDO", "Omitido/Cancelado"
+        EN_PROCESO = "EN_PROCESO", "En proceso de envío"
+        FALLIDO = "FALLIDO", "Fallido; requiere revisión"
 
     linea = models.ForeignKey(LineaOC, on_delete=models.CASCADE, related_name="recordatorios")
     fecha_programada = models.DateTimeField()
@@ -145,3 +146,45 @@ class RecordatorioOC(models.Model):
         default=EstadoRecordatorio.PROGRAMADO
     )
     intentos = models.IntegerField(default=0)
+    aprobado_por = models.CharField(max_length=100, blank=True)
+    aprobado_en = models.DateTimeField(null=True, blank=True)
+    destinatario_aprobado = models.EmailField(blank=True)
+    ultimo_error = models.CharField(max_length=200, blank=True)
+
+    clave_idempotencia = models.CharField(max_length=100, unique=True, null=True, blank=True)
+
+class GmailMailbox(models.Model):
+    owner = models.ForeignKey('auth.User', on_delete=models.CASCADE)
+    email = models.EmailField(unique=True)
+    encrypted_tokens = models.TextField()
+    last_sync = models.DateTimeField(null=True, blank=True)
+    sync_started = models.DateTimeField(null=True, blank=True)
+    retry_after = models.DateTimeField(null=True, blank=True)
+    is_demo = models.BooleanField(default=False)
+
+
+class GmailResponse(models.Model):
+    mailbox = models.ForeignKey(GmailMailbox, on_delete=models.CASCADE)
+    message_id = models.CharField(max_length=255)
+    sender = models.EmailField()
+    subject = models.CharField(max_length=500)
+    body = models.TextField()
+    received_at = models.DateTimeField()
+    candidates = models.ManyToManyField(LineaOC, blank=True)
+    status = models.CharField(max_length=20, default='PENDING', choices=[('PENDING','Pendiente'),('APPLIED','Aplicada'),('DISMISSED','Descartada')])
+    applied_history = models.OneToOneField(HistorialSeguimiento, null=True, blank=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['mailbox','message_id'], name='gmail_mailbox_message_unique')]
+
+
+class GmailSyncRun(models.Model):
+    mailbox = models.ForeignKey(GmailMailbox, on_delete=models.CASCADE, related_name='sync_runs')
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=20, default='RUNNING', choices=[('RUNNING','En curso'),('SUCCESS','Completada'),('FAILED','Fallida')])
+    added = models.PositiveIntegerField(default=0)
+    error = models.CharField(max_length=250, blank=True)
+
+    class Meta:
+        ordering = ['-started_at','-pk']

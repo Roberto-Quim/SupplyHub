@@ -5,7 +5,85 @@
     <div>
         <div class="q-welcome-brand">Supply<span>Hub</span></div>
         <h1>Bienvenido al sistema interno</h1>
-        <p class="muted">Selecciona un módulo en el menú superior para comenzar.</p>
+        <p class="muted">Plataforma de compras directas e indirectas — Questum / Grupo Quimmco</p>
     </div>
 </section>
+
+{% if kpis.alertas > 0 %}
+<div style="margin-bottom:1.5rem; padding:1rem 1.25rem; background:#fef2f2; border-left:4px solid #ef4444; border-radius:6px; display:flex; align-items:center; gap:0.75rem;">
+    <span style="font-size:1.25rem;">🔴</span>
+    <span style="color:#991b1b; font-weight:600;">
+        {{ kpis.alertas }} alerta{% if kpis.alertas != 1 %}s{% endif %} activa{% if kpis.alertas != 1 %}s{% endif %}:
+        {% if kpis.oc.criticas > 0 %}{{ kpis.oc.criticas }} línea{% if kpis.oc.criticas != 1 %}s{% endif %} OC vencida{% if kpis.oc.criticas != 1 %}s{% endif %} +15 días{% endif %}
+        {% if kpis.oc.criticas > 0 and kpis.rfq.pendientes > 0 %} · {% endif %}
+        {% if kpis.rfq.pendientes > 0 %}{{ kpis.rfq.pendientes }} RFQ pendiente{% if kpis.rfq.pendientes != 1 %}s{% endif %} de decisión{% endif %}
+    </span>
+</div>
+{% endif %}
+
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-bottom:1.5rem;">
+
+    <!-- Módulo OC -->
+    <div class="q-card" style="border-top:3px solid #10b981;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+            <div>
+                <p class="eyebrow" style="margin:0;">Compras Indirectas</p>
+                <h2 style="margin:0.25rem 0 0;">Seguimiento OC</h2>
+            </div>
+            <a href="{% url 'supplyhub:seguimiento_oc' %}" style="font-size:0.875rem; color:#10b981; font-weight:600; text-decoration:none;">Ver módulo →</a>
+            {% if kpis.alertas_oc.total_urgentes > 0 %}
+            <a href="{% url 'supplyhub:alertas_oc' %}" style="font-size:0.8125rem; background:#fef2f2; color:#dc2626; font-weight:700; padding:0.25rem 0.625rem; border-radius:9999px; text-decoration:none; border:1px solid #fecaca;">
+                🔔 {{ kpis.alertas_oc.total_urgentes }} alerta{% if kpis.alertas_oc.total_urgentes != 1 %}s{% endif %}
+            </a>
+            {% endif %}
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:0.75rem;">
+            <div style="padding:0.875rem; background:#f9fafb; border-radius:6px;">
+                <div style="font-size:1.75rem; font-weight:700; color:#111827;">{{ kpis.oc.total_oc }}</div>
+                <div style="font-size:0.8125rem; color:#6b7280;">Órdenes de compra</div>
+            </div>
+            <div style="padding:0.875rem; background:#f9fafb; border-radius:6px;">
+                <div style="font-size:1.75rem; font-weight:700; color:#111827;">{{ kpis.oc.total_lineas }}</div>
+                <div style="font-size:0.8125rem; color:#6b7280;">Líneas activas</div>
+            </div>
+            <div style="padding:0.875rem; background:{% if kpis.oc.criticas > 0 %}#fef2f2{% else %}#f9fafb{% endif %}; border-radius:6px;">
+                <div style="font-size:1.75rem; font-weight:700; color:{% if kpis.oc.criticas > 0 %}#dc2626{% else %}#111827{% endif %};">{{ kpis.oc.lineas_vencidas }}</div>
+                <div style="font-size:0.8125rem; color:#6b7280;">Líneas vencidas</div>
+            </div>
+            <div style="padding:0.875rem; background:#f9fafb; border-radius:6px;">
+                <div style="font-size:1.75rem; font-weight:700; color:#059669;">{{ kpis.oc.pct_recibido }}%</div>
+                <div style="font-size:0.8125rem; color:#6b7280;">% recibido global</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Módulo RFQ -->
+    <div class="q-card" style="border-top:3px solid #e6007e;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+            <div>
+                <p class="eyebrow" style="margin:0;">Compras Directas</p>
+                <h2 style="margin:0.25rem 0 0;">RFQ / CAPEX</h2>
+            </div>
+            <a href="{% url 'supplyhub:rfq_capex' %}" style="font-size:0.875rem; color:#e6007e; font-weight:600; text-decoration:none;">Ver módulo →</a>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:0.75rem;">
+            <div style="padding:0.875rem; background:#f9fafb; border-radius:6px;">
+                <div style="font-size:1.75rem; font-weight:700; color:#111827;">{{ kpis.rfq.total }}</div>
+                <div style="font-size:0.8125rem; color:#6b7280;">RFQ registrados</div>
+            </div>
+            <div style="padding:0.875rem; background:{% if kpis.rfq.pendientes > 0 %}#fffbeb{% else %}#f9fafb{% endif %}; border-radius:6px;">
+                <div style="font-size:1.75rem; font-weight:700; color:{% if kpis.rfq.pendientes > 0 %}#d97706{% else %}#111827{% endif %};">{{ kpis.rfq.pendientes }}</div>
+                <div style="font-size:0.8125rem; color:#6b7280;">Pendientes decisión</div>
+            </div>
+            <div style="padding:0.875rem; background:#f9fafb; border-radius:6px;">
+                <div style="font-size:1.75rem; font-weight:700; color:#111827;">{{ kpis.rfq.cotizacion }}</div>
+                <div style="font-size:0.8125rem; color:#6b7280;">En cotización</div>
+            </div>
+            <div style="padding:0.875rem; background:#f9fafb; border-radius:6px;">
+                <div style="font-size:1.75rem; font-weight:700; color:#059669;">{{ kpis.rfq.concluidas }}</div>
+                <div style="font-size:0.8125rem; color:#6b7280;">Concluidos</div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}

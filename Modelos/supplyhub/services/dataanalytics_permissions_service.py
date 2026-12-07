@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 
+from supplyhub.security.env import validate_sp_name
+
 logger = logging.getLogger("supplyhub")
 
 
@@ -36,7 +38,7 @@ def get_allowed_routes(id_perfil: int) -> set[str] | None:
     try:
         conn = get_dataanalytics_conn()
         cur = conn.cursor()
-        sp = settings.DATAANALYTICS_SP_ALLOWED_ROUTES
+        sp = validate_sp_name(settings.DATAANALYTICS_SP_ALLOWED_ROUTES)
         cur.execute(f"EXEC {sp} ?", (int(id_perfil),))
         return {
             normalize_route(row[0])

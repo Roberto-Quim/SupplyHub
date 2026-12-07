@@ -36,3 +36,17 @@ Thumbs.db
 # Local scratch
 .tmp/
 tmp/
+
+# Respaldos y archivos auxiliares locales de SQLite
+db.sqlite3.respaldo-*
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Archivos corporativos reales (levantamiento / reportes / chats)
+Compras Directas/
+Compras Indirectas/*
+!Compras Indirectas/PLAN.md
+*.xlsx
+*.xls
+*.pdf
+.claude/

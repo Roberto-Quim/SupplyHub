@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import os
+import re
 from functools import lru_cache
 from typing import Any
 
 _PREFIXES = ("fernet:", "enc:")
 _KEY_ENV_PRIMARY = "APP_CONFIG_ENCRYPTION_KEY"
 _KEY_ENV_FALLBACK = "APP_ENCRYPTION_KEY"
+_SP_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){0,2}$")
 
 
 def is_encrypted_value(value: Any) -> bool:
@@ -76,3 +78,11 @@ def get_env_int(key: str, default: int = 0) -> int:
         return int(get_env_value(key, str(default)))
     except (TypeError, ValueError):
         return default
+
+
+def validate_sp_name(sp_name: str) -> str:
+    """Valida que el nombre de un Stored Procedure sea un identificador SQL seguro."""
+    cleaned = str(sp_name or "").strip()
+    if not _SP_NAME_RE.fullmatch(cleaned):
+        raise ValueError(f"Nombre de Stored Procedure inválido: {cleaned!r}")
+    return cleaned
