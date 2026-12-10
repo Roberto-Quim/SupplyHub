@@ -311,10 +311,79 @@ button[type="submit"]:hover {
 }
 
 .auth-shell { max-width: 940px; margin: 2.5rem auto; }
+.auth-unified-shell { max-width: 440px; margin: 2.25rem auto; }
+.auth-unified-card { padding: 1.75rem 1.65rem; border-top: 3px solid var(--q-pink); }
 .auth-heading { text-align: center; margin-bottom: 1.2rem; }
+.auth-heading h1 { margin: .15rem 0 .25rem; color: var(--q-black); }
+.auth-brand-badge { margin: 0 auto .65rem; font-size: 1.05rem; }
 .auth-methods { display: grid; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); gap: 1rem; }
 .auth-method { display: flex; flex-direction: column; }
 .auth-card { max-width: 560px; margin: 3rem auto; }
+.auth-submit-full { width: 100%; margin-top: .35rem; }
+.auth-submit-full:disabled { background: #cfd3d8; color: #69707a; cursor: not-allowed; }
+.auth-security-note { text-align: center; margin: .85rem 0 0; }
+.auth-divider { border: 0; border-top: 1px solid var(--q-line); margin: 1.15rem 0 .9rem; }
+.corp-section-title {
+    margin: 0 0 .85rem;
+    text-align: center;
+    font-size: .75rem;
+    font-weight: 700;
+    color: var(--q-muted);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+.corp-options { display: flex; flex-direction: column; gap: .75rem; }
+.corp-option { text-align: center; }
+.btn-corp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 40px;
+    padding: .6rem .9rem;
+    border-radius: 5px;
+    font-weight: 650;
+    font-size: .92rem;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid var(--q-line);
+    background: var(--q-surface);
+    color: var(--q-text);
+}
+.btn-corp-google {
+    border-color: var(--q-pink);
+    color: var(--q-pink-dark);
+}
+.btn-corp-google:hover {
+    background: var(--q-pink-soft);
+}
+.btn-corp-ad {
+    border-color: var(--q-black);
+    color: var(--q-black);
+}
+.btn-corp-ad:hover {
+    background: #eceef0;
+}
+.btn-corp-disabled {
+    background: #eef0f2;
+    color: #858b92;
+    border-color: var(--q-line);
+    cursor: not-allowed;
+}
+.corp-status-ok {
+    margin: .35rem 0 0;
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--q-success);
+    text-align: center;
+}
+.corp-status-pending {
+    margin: .35rem 0 0;
+    font-size: .78rem;
+    font-style: italic;
+    color: var(--q-warning);
+    text-align: center;
+}
 .method-icon {
     width: 42px;
     height: 42px;
@@ -337,7 +406,7 @@ button[type="submit"]:hover {
 .status { font-size: .85rem; color: var(--q-muted); }
 .warn { color: var(--q-warning); }
 .secondary-auth { text-align: center; }
-.dev-auth { max-width: 600px; margin: 1.25rem auto; }
+.dev-auth { max-width: 440px; margin: 1.1rem auto 0; }
 
 label {
     display: block;

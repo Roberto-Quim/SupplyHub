@@ -39,11 +39,95 @@ def _safe_next(request: HttpRequest) -> str:
     return reverse("supplyhub:hub_index")
 
 
+def _google_is_configured() -> bool:
+    if settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET:
+        return True
+    if not settings.GOOGLE_OAUTH_ENABLED:
+        return False
+    try:
+        from allauth.socialaccount.models import SocialApp
+
+        return SocialApp.objects.filter(provider="google").exists()
+    except Exception:
+        return False
+
+
+def _login_context(request: HttpRequest) -> dict:
+    return {
+        "next": _safe_next(request),
+        "local_auth_enabled": settings.SUPPLYHUB_LOCAL_AUTH_ENABLED,
+        "google_enabled": settings.GOOGLE_OAUTH_ENABLED,
+        "google_configured": _google_is_configured(),
+        "google_allowed_domain": (settings.GOOGLE_ALLOWED_DOMAIN or "").strip().lower(),
+        "ad_enabled": settings.AD_LDAP_ENABLED,
+        "payroll_enabled": settings.PAYROLL_AUTH_ENABLED,
+        "dataanalytics_enabled": settings.DATAANALYTICS_ENABLED,
+    }
+
+
+def _handle_payroll_login(
+    request: HttpRequest,
+    *,
+    disabled_redirect: str,
+) -> HttpResponse | None:
+    if not settings.PAYROLL_AUTH_ENABLED:
+        messages.error(
+            request,
+            "El acceso por nómina todavía no está configurado en este ambiente.",
+        )
+        return redirect(disabled_redirect)
+
+    employee_number = normalize_payroll(request.POST.get("employee_number"))
+    password = request.POST.get("password") or ""
+    user = authenticate(
+        request,
+        employee_number=employee_number,
+        password=password,
+    )
+    if user is None:
+        messages.error(request, "No fue posible autenticar con nómina.")
+        return None
+
+    payroll = normalize_payroll(getattr(user, "_supplyhub_payroll", "")) or employee_number
+    allowed, id_usuario, id_perfil = authorize_and_log(
+        TIPO_NOMINA,
+        no_nomina=payroll,
+        metodo_acceso=METODO_NOMINA,
+    )
+    if not allowed:
+        messages.error(request, DENIED_MESSAGE)
+        return redirect("login")
+
+    login(
+        request,
+        user,
+        backend="supplyhub.authentication_login.payroll_backend.PayrollDatabaseBackend",
+    )
+    store_session_identity(
+        request.session,
+        id_usuario,
+        id_perfil,
+        metodo_acceso=METODO_NOMINA,
+        no_nomina=payroll,
+        correo=(user.email or "").strip().lower(),
+        display_name=(user.get_full_name() or payroll).strip(),
+        source="payroll",
+        django_username=user.get_username(),
+    )
+    return redirect(_safe_next(request))
+
+
 def main_login_view(request: HttpRequest) -> HttpResponse:
     if request.user.is_authenticated:
         return redirect(_safe_next(request))
 
     if request.method == "POST":
+        if "employee_number" in request.POST:
+            response = _handle_payroll_login(request, disabled_redirect="login")
+            if response is not None:
+                return response
+            return render(request, "auth/login.html", _login_context(request))
+
         if not settings.SUPPLYHUB_LOCAL_AUTH_ENABLED:
             messages.error(request, "El acceso local está deshabilitado.")
             return redirect("login")
@@ -68,22 +152,13 @@ def main_login_view(request: HttpRequest) -> HttpResponse:
             )
             return redirect(_safe_next(request))
 
-    return render(
-        request,
-        "auth/login.html",
-        {
-            "next": _safe_next(request),
-            "local_auth_enabled": settings.SUPPLYHUB_LOCAL_AUTH_ENABLED,
-            "google_enabled": settings.GOOGLE_OAUTH_ENABLED,
-            "google_configured": bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),
-            "ad_enabled": settings.AD_LDAP_ENABLED,
-            "payroll_enabled": settings.PAYROLL_AUTH_ENABLED,
-            "dataanalytics_enabled": settings.DATAANALYTICS_ENABLED,
-        },
-    )
+    return render(request, "auth/login.html", _login_context(request))
 
 
 def active_directory_login_view(request: HttpRequest) -> HttpResponse:
+    if request.user.is_authenticated:
+        return redirect(_safe_next(request))
+
     if not settings.AD_LDAP_ENABLED:
         messages.error(request, "Active Directory no está habilitado en este ambiente.")
         return redirect("login")
@@ -94,7 +169,7 @@ def active_directory_login_view(request: HttpRequest) -> HttpResponse:
         user = authenticate(request, username=username, password=password)
         if user is None:
             messages.error(request, "No fue posible autenticar con Active Directory.")
-            return render(request, "auth/ad_login.html")
+            return render(request, "auth/ad_login.html", {"next": _safe_next(request)})
 
         employee_number = normalize_payroll(
             getattr(user, "_supplyhub_employee_number", "")
@@ -112,10 +187,12 @@ def active_directory_login_view(request: HttpRequest) -> HttpResponse:
             return redirect("login")
 
         if settings.DATAANALYTICS_ENABLED:
-            employee_number = resolve_assignment_payroll(id_usuario, id_perfil, correo=correo, no_nomina=employee_number)
+            employee_number = resolve_assignment_payroll(
+                id_usuario, id_perfil, correo=correo, no_nomina=employee_number
+            )
             if not employee_number:
                 messages.error(request, DENIED_MESSAGE)
-                return redirect('login')
+                return redirect("login")
 
         # Si AD obtuvo nómina, también se usa como username corporativo.
         if employee_number and user.username != employee_number:
@@ -138,59 +215,29 @@ def active_directory_login_view(request: HttpRequest) -> HttpResponse:
             source="active-directory",
             django_username=user.get_username(),
         )
-        return redirect(reverse("supplyhub:hub_index"))
+        return redirect(_safe_next(request))
 
-    return render(request, "auth/ad_login.html")
+    return render(request, "auth/ad_login.html", {"next": _safe_next(request)})
 
 
 def payroll_login_view(request: HttpRequest) -> HttpResponse:
-    if request.method == "POST" and not settings.PAYROLL_AUTH_ENABLED:
-        messages.error(request, "El acceso por nómina todavía no está configurado en este ambiente.")
-        return redirect("supplyhub:payroll_login")
+    if request.user.is_authenticated:
+        return redirect(_safe_next(request))
 
     if request.method == "POST":
-        employee_number = normalize_payroll(request.POST.get("employee_number"))
-        password = request.POST.get("password") or ""
-        user = authenticate(
-            request,
-            employee_number=employee_number,
-            password=password,
+        response = _handle_payroll_login(
+            request, disabled_redirect="supplyhub:payroll_login"
         )
-        if user is None:
-            messages.error(request, "No fue posible autenticar con nómina.")
-        else:
-            payroll = normalize_payroll(getattr(user, "_supplyhub_payroll", "")) or employee_number
-            allowed, id_usuario, id_perfil = authorize_and_log(
-                TIPO_NOMINA,
-                no_nomina=payroll,
-                metodo_acceso=METODO_NOMINA,
-            )
-            if not allowed:
-                messages.error(request, DENIED_MESSAGE)
-                return redirect("login")
-
-            login(
-                request,
-                user,
-                backend="supplyhub.authentication_login.payroll_backend.PayrollDatabaseBackend",
-            )
-            store_session_identity(
-                request.session,
-                id_usuario,
-                id_perfil,
-                metodo_acceso=METODO_NOMINA,
-                no_nomina=payroll,
-                correo=(user.email or "").strip().lower(),
-                display_name=(user.get_full_name() or payroll).strip(),
-                source="payroll",
-                django_username=user.get_username(),
-            )
-            return redirect(reverse("supplyhub:hub_index"))
+        if response is not None:
+            return response
 
     return render(
         request,
         "auth/payroll_login.html",
-        {"payroll_enabled": settings.PAYROLL_AUTH_ENABLED},
+        {
+            "payroll_enabled": settings.PAYROLL_AUTH_ENABLED,
+            "next": _safe_next(request),
+        },
     )
 
 

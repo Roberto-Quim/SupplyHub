@@ -66,6 +66,12 @@ def validate_user(
 ) -> tuple[int, int]:
     if not settings.DATAANALYTICS_ENABLED:
         return 0, 0
+    if metodo_acceso is not None and metodo_acceso not in (
+        METODO_CORREO,
+        METODO_AD,
+        METODO_NOMINA,
+    ):
+        return 0, 0
 
     from supplyhub.connectors.dataanalytics_connection import get_dataanalytics_conn
 
@@ -153,6 +159,19 @@ def authorize_and_log(
     if not settings.DATAANALYTICS_ENABLED:
         return True, 0, 0
 
+    if metodo_acceso is not None and metodo_acceso not in (
+        METODO_CORREO,
+        METODO_AD,
+        METODO_NOMINA,
+    ):
+        log_access(
+            id_usuario=0,
+            no_nomina=no_nomina,
+            correo=correo,
+            acceso=False,
+        )
+        return False, 0, 0
+
     id_usuario, id_perfil = validate_user(
         tipo_acceso,
         no_nomina=no_nomina,
@@ -161,12 +180,12 @@ def authorize_and_log(
     )
     allowed = id_usuario > 0 and id_perfil > 0
     log_access(
-        id_usuario=id_usuario,
+        id_usuario=id_usuario if allowed else 0,
         no_nomina=no_nomina,
         correo=correo,
         acceso=allowed,
     )
-    return allowed, id_usuario, id_perfil
+    return allowed, (id_usuario if allowed else 0), (id_perfil if allowed else 0)
 
 
 def store_session_identity(

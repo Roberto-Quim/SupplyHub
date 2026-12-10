@@ -6,6 +6,7 @@
     {% if messages %}{% for message in messages %}<div class="message">{{ message }}</div>{% endfor %}{% endif %}
     <form method="post">
         {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
         <label>Usuario<input name="username" autocomplete="username" required></label>
         <label>Contraseña<input type="password" name="password" autocomplete="current-password" required></label>
         <button type="submit">Entrar</button>

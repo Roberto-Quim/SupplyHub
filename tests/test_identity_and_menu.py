@@ -63,5 +63,43 @@ class Step3MenuTests(TestCase):
 
     def test_login_muestra_metodos_corporativos(self):
         response = self.client.get(reverse("login"))
-        self.assertContains(response, "Continuar con Google")
+        self.assertContains(response, "Número de nómina")
         self.assertContains(response, "Ingresar con nómina")
+        self.assertContains(response, "Opciones corporativas")
+        self.assertContains(response, "Continuar con Google")
+        self.assertContains(response, "Entrar con Active Directory")
+
+    @override_settings(
+        GOOGLE_OAUTH_ENABLED=True,
+        GOOGLE_CLIENT_ID="cid",
+        GOOGLE_CLIENT_SECRET="secret",
+        GOOGLE_ALLOWED_DOMAIN="questum.com",
+        AD_LDAP_ENABLED=True,
+    )
+    def test_login_muestra_opciones_activas_cuando_estan_habilitadas(self):
+        response = self.client.get(reverse("login"))
+        self.assertContains(response, "Continuar con Google (@questum.com)")
+        self.assertContains(response, "Google OAuth activo")
+        self.assertContains(response, "Active Directory LDAPS activo")
+
+    @override_settings(PAYROLL_AUTH_ENABLED=True, DATAANALYTICS_ENABLED=True)
+    @patch(
+        "Controladores.auth_controller.authorize_and_log",
+        return_value=(True, 18, 2),
+    )
+    @patch(
+        "Controladores.auth_controller.authenticate",
+    )
+    def test_login_unificado_autentica_por_nomina_directamente(self, mock_auth, mock_authz):
+        payroll_user = get_user_model().objects.create_user(username="12345")
+        payroll_user._supplyhub_payroll = "12345"
+        mock_auth.return_value = payroll_user
+
+        response = self.client.post(
+            reverse("login"),
+            {"employee_number": "12345", "password": "secret"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session.get("sh_usuario"), "12345")
+        self.assertEqual(self.client.session.get("sh_identity_source"), "payroll")
+        mock_authz.assert_called_once_with(1, no_nomina="12345", metodo_acceso=3)
