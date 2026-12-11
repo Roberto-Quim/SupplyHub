@@ -89,7 +89,7 @@ class ActiveDirectoryLDAPBackend(BaseBackend):
             tls = None
             if use_ssl or settings.AD_LDAP_START_TLS:
                 validate = ssl.CERT_REQUIRED if settings.AD_LDAP_TLS_VALIDATE == "required" else ssl.CERT_NONE
-                tls = ldap3.Tls(validate=validate)
+                tls = ldap3.Tls(validate=validate, ciphers="DEFAULT:@SECLEVEL=1")
 
             server = ldap3.Server(host, port=port, use_ssl=use_ssl, tls=tls, get_info=ldap3.NONE)
             auto_bind = (
