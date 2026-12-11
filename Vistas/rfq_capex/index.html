@@ -9,29 +9,25 @@
     </div>
     <div style="display: flex; gap: 0.5rem; align-items: center;">
         <a class="btn-secondary" href="{% url 'supplyhub:importar_rfq_capex' %}">Importar Excel</a>
-        <a class="btn-secondary" href="{% url 'supplyhub:exportar_rfq_capex' %}?q={{ query }}&estado={{ selected_estado }}&planta={{ selected_planta }}&decision={{ selected_decision }}" style="color:#059669; border-color:#059669;">⬇ Exportar Excel</a>
+        <a class="btn-secondary" href="{% url 'supplyhub:exportar_rfq_capex' %}?q={{ query }}&estado={{ selected_estado }}&planta={{ selected_planta }}" style="color:#059669; border-color:#059669;">⬇ Exportar Excel</a>
         <a class="primary-link" href="{% url 'supplyhub:rfq_capex_create' %}">+ Nuevo RFQ</a>
     </div>
 </div>
 
 <div class="kpi-grid">
     <div class="q-card kpi"><span class="muted">RFQ registrados</span><strong>{{ stats.total }}</strong></div>
-    <div class="q-card kpi" style="{% if stats.pendientes > 0 %}border-left:3px solid #f59e0b;{% endif %}">
-        <span class="muted">Pendientes de decisión</span>
-        <strong style="{% if stats.pendientes > 0 %}color:#d97706;{% endif %}">{{ stats.pendientes }}</strong>
-    </div>
     <div class="q-card kpi"><span class="muted">En cotización</span><strong>{{ stats.cotizacion }}</strong></div>
     <div class="q-card kpi" style="border-left:3px solid #10b981;"><span class="muted">Concluidos</span><strong style="color:#059669;">{{ stats.concluidas }}</strong></div>
     <div class="q-card kpi"><span class="muted">Con OC asignada</span><strong>{{ stats.con_oc }}</strong></div>
-    <div class="q-card kpi" style="{% if stats.sin_comparativa > 0 %}border-left:3px solid #f59e0b;{% endif %}">
+    <div class="q-card kpi {% if stats.sin_comparativa > 0 %}kpi-alert-warning{% endif %}">
         <span class="muted">Sin comparativa</span>
-        <strong style="{% if stats.sin_comparativa > 0 %}color:#d97706;{% endif %}">{{ stats.sin_comparativa }}</strong>
+        <strong class="{% if stats.sin_comparativa > 0 %}kpi-value-warning{% endif %}">{{ stats.sin_comparativa }}</strong>
     </div>
 </div>
 
 <form class="filter-bar" method="get">
     <label>Buscar
-        <input name="q" value="{{ query }}" placeholder="RFQ, CAPEX, solicitante...">
+        <input name="q" value="{{ query }}" placeholder="RFQ, CAPEX, solicitante, proveedor...">
     </label>
     <label>Planta
         <select name="planta">
@@ -49,18 +45,10 @@
             {% endfor %}
         </select>
     </label>
-    <label>Seguimiento
-        <select name="decision">
-            <option value="">Todos</option>
-            {% for value, label in decision_choices %}
-            <option value="{{ value }}" {% if selected_decision == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-    </label>
     <button type="submit">Filtrar</button>
 </form>
 
-<div class="table-wrap">
+<div class="table-wrap" style="overflow-x:auto;">
 <table>
     <thead>
         <tr>
@@ -68,40 +56,60 @@
             <th>Descripción</th>
             <th>Solicitante</th>
             <th>Planta</th>
-            <th>CAPEX / Proyecto</th>
+            <th>CAPEX</th>
             <th>Estado</th>
-            <th>Seguimiento</th>
-            <th>Actualizado</th>
+            <th>Comparativa</th>
+            <th>Proveedor seleccionado</th>
+            <th># OC</th>
+            <th>Fecha OC</th>
+            <th>F. Tentativa Entrega</th>
+            <th>Fecha Entrega</th>
+            <th>En Tiempo</th>
+            <th>Tiempo Total</th>
+            <th>Fecha Arranque</th>
+            <th>Acciones</th>
         </tr>
     </thead>
     <tbody>
         {% for rfq in rfqs %}
         <tr>
             <td><a class="table-link" href="{% url 'supplyhub:rfq_capex_detail' rfq.pk %}">#{{ rfq.rfq }}</a></td>
-            <td>{{ rfq.descripcion|truncatechars:70 }}</td>
+            <td>{{ rfq.descripcion|truncatechars:45 }}</td>
             <td>{{ rfq.solicitante }}</td>
             <td>{{ rfq.get_planta_display }}</td>
             <td>{{ rfq.clave_capex|default:"—" }}</td>
             <td><span class="pill pill-pink">{{ rfq.get_estado_display }}</span></td>
             <td>
-                {% if rfq.decision_seguimiento == "COTIZAR" %}
-                    <span class="pill pill-success">{{ rfq.get_decision_seguimiento_display }}</span>
-                {% elif rfq.decision_seguimiento == "PENDIENTE" %}
-                    <span class="pill pill-warning">{{ rfq.get_decision_seguimiento_display }}</span>
-                {% else %}
-                    <span class="pill">{{ rfq.get_decision_seguimiento_display }}</span>
-                {% endif %}
+                {% if rfq.comparativa %}
+                    <a href="{{ rfq.comparativa }}" target="_blank" rel="noopener" class="table-link">Ver link ↗</a>
+                {% else %}—{% endif %}
             </td>
-            <td>{{ rfq.actualizado_en|date:"d/m/Y H:i" }}</td>
+            <td>{{ rfq.proveedor_seleccionado|default:"—" }}</td>
+            <td>{{ rfq.numero_oc|default:"—" }}</td>
+            <td>{{ rfq.fecha_oc|date:"d/m/Y"|default:"—" }}</td>
+            <td>{{ rfq.fecha_tentativa_entrega|date:"d/m/Y"|default:"—" }}</td>
+            <td>{{ rfq.fecha_entrega|date:"d/m/Y"|default:"—" }}</td>
+            <td>
+                {% if rfq.en_tiempo|upper == "SI" or rfq.en_tiempo|upper == "SÍ" %}
+                    <span class="pill pill-success">Sí</span>
+                {% elif rfq.en_tiempo|upper == "NO" %}
+                    <span class="pill pill-warning">No</span>
+                {% else %}—{% endif %}
+            </td>
+            <td>{% if rfq.tiempo_total != None %}{{ rfq.tiempo_total }} d{% else %}—{% endif %}</td>
+            <td>{{ rfq.fecha_arranque|date:"d/m/Y"|default:"—" }}</td>
+            <td style="white-space:nowrap;">
+                <a href="{% url 'supplyhub:rfq_capex_edit' rfq.pk %}" class="table-link" style="margin-right:0.5rem;">Editar</a>
+                <form method="post" action="{% url 'supplyhub:rfq_capex_delete' rfq.pk %}" style="display:inline;" onsubmit="return confirm('¿Eliminar el RFQ #{{ rfq.rfq }}? Esta acción no se puede deshacer.');">
+                    {% csrf_token %}
+                    <button type="submit" style="background:none; border:none; color:#dc2626; cursor:pointer; font-weight:600; padding:0;">Eliminar</button>
+                </form>
+            </td>
         </tr>
         {% empty %}
-        <tr><td colspan="8">No hay RFQ que coincidan con los filtros.</td></tr>
+        <tr><td colspan="16">No hay RFQ que coincidan con los filtros.</td></tr>
         {% endfor %}
     </tbody>
 </table>
 </div>
-
-<p class="muted small" style="margin-top:1rem">
-    La importación automática desde Forms/Sheets/correo se conectará sobre este módulo en la fase de integraciones.
-</p>
 {% endblock %}

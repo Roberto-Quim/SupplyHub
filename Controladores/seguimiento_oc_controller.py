@@ -246,6 +246,33 @@ def importar_min_max_view(request):
             return redirect('supplyhub:seguimiento_oc')
     return render(request,'seguimiento_oc/importar.html',{'page_title':'Importar inventario MIN–MAX','form':form})
 
+@supplyhub_route_required(SEGUIMIENTO_ROUTE)
+def importar_supplier_sites_view(request):
+    from supplyhub.forms.seguimiento_oc import ImportarOCForm
+    from supplyhub.services.supplier_sites_import_service import importar_supplier_sites_excel
+
+    form = ImportarOCForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            result = importar_supplier_sites_excel(form.cleaned_data["archivo"])
+        except ValueError as exc:
+            form.add_error("archivo", str(exc))
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"Supplier Sites importados: {result['insertados']} nuevos, "
+                f"{result['actualizados']} actualizados ({result['omitidos']} sin cambios).",
+            )
+            for error in result.get("errores", []):
+                messages.error(request, error)
+            return redirect("supplyhub:seguimiento_oc")
+    return render(
+        request,
+        "seguimiento_oc/importar.html",
+        {"page_title": "Importar Supplier Sites", "form": form},
+    )
+
 
 @supplyhub_route_required(SEGUIMIENTO_ROUTE)
 def recordatorios_view(request):

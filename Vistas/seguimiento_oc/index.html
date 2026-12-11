@@ -9,13 +9,12 @@
     </div>
     <div style="display:flex; gap:0.5rem; align-items:center;">
         <a href="{% url 'supplyhub:gmail_index' %}" class="btn-secondary">Correos proveedores</a>
-        <a href="{% url 'supplyhub:alertas_oc' %}" class="btn-secondary" {% if alertas_resumen.total_urgentes > 0 %}style="color:#dc2626; border-color:#dc2626; font-weight:700;"{% endif %}>
+        <a href="{% url 'supplyhub:alertas_oc' %}" class="btn-secondary {% if alertas_resumen.total_urgentes > 0 %}btn-alert-urgent{% endif %}">
             🔔 Alertas{% if alertas_resumen.total_urgentes > 0 %} ({{ alertas_resumen.total_urgentes }}){% endif %}
         </a>
         <a href="{% url 'supplyhub:recordatorios' %}" class="btn-secondary">Recordatorios</a>
-        <a href="{% url 'supplyhub:importar_min_max' %}" class="btn-secondary">Importar MIN–MAX</a>
         <a href="{% url 'supplyhub:exportar_oc' %}?comprador={{ comprador }}&proveedor={{ proveedor }}" style="padding:0.5rem 1rem; background-color:#059669; color:white; text-decoration:none; border-radius:4px; font-weight:bold;">⬇ Exportar Excel</a>
-        <a href="{% url 'supplyhub:importar_oc' %}" style="padding:0.5rem 1rem; background-color:#10b981; color:white; text-decoration:none; border-radius:4px; font-weight:bold;">📥 Importar QES Open PO</a>
+        <button type="button" id="btnAbrirModalImportar" style="padding:0.5rem 1rem; background-color:#e6007e; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">📥 Importar</button>
     </div>
 </div>
 
@@ -29,13 +28,13 @@
         <span class="muted">Líneas activas</span>
         <strong>{{ kpis.total_lineas }}</strong>
     </div>
-    <div class="q-card kpi" style="{% if kpis.lineas_vencidas > 0 %}border-left:3px solid #ef4444;{% endif %}">
+    <div class="q-card kpi {% if kpis.lineas_vencidas > 0 %}kpi-alert-danger{% endif %}">
         <span class="muted">Líneas vencidas</span>
-        <strong style="{% if kpis.lineas_vencidas > 0 %}color:#dc2626;{% endif %}">{{ kpis.lineas_vencidas }}</strong>
+        <strong class="{% if kpis.lineas_vencidas > 0 %}kpi-value-danger{% endif %}">{{ kpis.lineas_vencidas }}</strong>
     </div>
-    <div class="q-card kpi" style="{% if kpis.criticas > 0 %}border-left:3px solid #dc2626;{% endif %}">
+    <div class="q-card kpi {% if kpis.criticas > 0 %}kpi-alert-critical{% endif %}">
         <span class="muted">Críticas (+15 días)</span>
-        <strong style="{% if kpis.criticas > 0 %}color:#dc2626;{% endif %}">{{ kpis.criticas }}</strong>
+        <strong class="{% if kpis.criticas > 0 %}kpi-value-danger{% endif %}">{{ kpis.criticas }}</strong>
     </div>
     <div class="q-card kpi" style="border-left:3px solid #10b981;">
         <span class="muted">% Recibido global</span>
@@ -48,7 +47,28 @@
 </div>
 
 <section class="q-card">
-<form method="get" class="filter-bar"><label>Comprador<select name="comprador"><option value="">Todos</option>{% for name in compradores %}<option value="{{ name }}" {% if comprador == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label><label>Proveedor<input name="proveedor" value="{{ proveedor }}"></label><label>Plantas<select name="planta"><option value="TODAS" {% if "TODAS" in plantas_seleccionadas %}selected{% endif %}>Todas</option>{% for value,label in opciones_plantas %}<option value="{{ value }}" {% if value in plantas_seleccionadas %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="btn btn-primary">Filtrar</button></form>
+    <form method="get" class="filter-bar">
+        <label>Comprador
+            <select name="comprador">
+                <option value="">Todos</option>
+                {% for name in compradores %}
+                <option value="{{ name }}" {% if comprador == name %}selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Proveedor
+            <input name="proveedor" value="{{ proveedor }}">
+        </label>
+        <label>Plantas
+            <select name="planta">
+                <option value="TODAS" {% if "TODAS" in plantas_seleccionadas %}selected{% endif %}>Todas</option>
+                {% for value,label in opciones_plantas %}
+                <option value="{{ value }}" {% if value in plantas_seleccionadas %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button class="btn btn-primary">Filtrar</button>
+    </form>
 
     <!-- Tabla General con Columna R -->
     <div style="overflow-x: auto;">
@@ -98,4 +118,91 @@
         </table>
     </div>
 </section>
+
+<!-- Modal Unificado de Importación (3 Layouts) -->
+<div id="modalImportarOC" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:1000; align-items:center; justify-content:center; padding:1rem;">
+    <div class="q-card" style="width:100%; max-width:520px; position:relative; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+            <div>
+                <p class="eyebrow" style="margin:0;">Seguimiento OC</p>
+                <h2 style="margin:0;">Importar Archivo Excel</h2>
+            </div>
+            <button type="button" id="btnCerrarModalImportar" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:#6b7280;">&times;</button>
+        </div>
+
+        <label style="display:block; font-weight:600; margin-bottom:0.5rem; color:#374151;">
+            Selecciona el tipo de importación:
+        </label>
+        <select id="selectTipoImportacion" class="q-input" style="width:100%; margin-bottom:1rem;">
+            <option value="qes">1. Reporte Oracle QES Open PO (con vista previa)</option>
+            <option value="minmax">2. Inventario MIN–MAX / Stock</option>
+            <option value="suppliers">3. Supplier Sites / Correos de proveedores</option>
+        </select>
+
+        <!-- Formulario 1: QES Open PO -->
+        <form id="formImportQES" method="post" action="{% url 'supplyhub:importar_oc' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <p class="muted small" style="margin-bottom:0.75rem;">
+                Sube el reporte <strong>QES Open Purchase Order Report by Buyer (.xlsx)</strong> para previsualizar altas y cambios antes de guardar.
+            </p>
+            <input type="file" name="archivo" accept=".xlsx,.xls" required style="display:block; width:100%; padding:0.65rem; border:1px solid #d1d5db; border-radius:4px; margin-bottom:1rem; background:#fff;">
+            <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+                <button type="button" class="btn-secondary btnCancelarModalImportar">Cancelar</button>
+                <button type="submit" style="padding:0.5rem 1.25rem; background:#e6007e; color:#fff; border:none; border-radius:4px; font-weight:600; cursor:pointer;">Previsualizar QES →</button>
+            </div>
+        </form>
+
+        <!-- Formulario 2: MIN-MAX -->
+        <form id="formImportMinMax" method="post" action="{% url 'supplyhub:importar_min_max' %}" enctype="multipart/form-data" style="display:none;">
+            {% csrf_token %}
+            <p class="muted small" style="margin-bottom:0.75rem;">
+                Sube el layout de <strong>Inventario MIN–MAX (.xlsx)</strong> para actualizar stock y niveles mínimos/máximos por artículo.
+            </p>
+            <input type="file" name="archivo" accept=".xlsx,.xls" required style="display:block; width:100%; padding:0.65rem; border:1px solid #d1d5db; border-radius:4px; margin-bottom:1rem; background:#fff;">
+            <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+                <button type="button" class="btn-secondary btnCancelarModalImportar">Cancelar</button>
+                <button type="submit" style="padding:0.5rem 1.25rem; background:#e6007e; color:#fff; border:none; border-radius:4px; font-weight:600; cursor:pointer;">Importar MIN–MAX</button>
+            </div>
+        </form>
+
+        <!-- Formulario 3: Supplier Sites -->
+        <form id="formImportSuppliers" method="post" action="{% url 'supplyhub:importar_supplier_sites' %}" enctype="multipart/form-data" style="display:none;">
+            {% csrf_token %}
+            <p class="muted small" style="margin-bottom:0.75rem;">
+                Sube el reporte <strong>XXGQ Supplier Sites Detail (.xlsx)</strong> para cargar sitios, correos y teléfonos de proveedores.
+            </p>
+            <input type="file" name="archivo" accept=".xlsx,.xls" required style="display:block; width:100%; padding:0.65rem; border:1px solid #d1d5db; border-radius:4px; margin-bottom:1rem; background:#fff;">
+            <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+                <button type="button" class="btn-secondary btnCancelarModalImportar">Cancelar</button>
+                <button type="submit" style="padding:0.5rem 1.25rem; background:#e6007e; color:#fff; border:none; border-radius:4px; font-weight:600; cursor:pointer;">Importar Supplier Sites</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+(function() {
+    const modal = document.getElementById('modalImportarOC');
+    const select = document.getElementById('selectTipoImportacion');
+    const forms = {
+        qes: document.getElementById('formImportQES'),
+        minmax: document.getElementById('formImportMinMax'),
+        suppliers: document.getElementById('formImportSuppliers')
+    };
+
+    document.getElementById('btnAbrirModalImportar')?.addEventListener('click', () => {
+        modal.style.display = 'flex';
+    });
+    const cerrar = () => { modal.style.display = 'none'; };
+    document.getElementById('btnCerrarModalImportar')?.addEventListener('click', cerrar);
+    document.querySelectorAll('.btnCancelarModalImportar').forEach(btn => btn.addEventListener('click', cerrar));
+    modal?.addEventListener('click', (e) => { if (e.target === modal) cerrar(); });
+
+    select?.addEventListener('change', () => {
+        Object.entries(forms).forEach(([key, el]) => {
+            if (el) el.style.display = (key === select.value) ? 'block' : 'none';
+        });
+    });
+})();
+</script>
 {% endblock %}

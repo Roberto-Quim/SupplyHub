@@ -1,14 +1,13 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="q-card">
-    <div>
-        <h2>{{ page_title }}</h2>
-        {% if form %}
-            <p class="muted">Sube el archivo Excel correspondiente para actualizar los datos en SupplyHub.</p>
-        {% else %}
-            <p class="muted">Sube el reporte de Oracle Open Purchase Orders (.xlsx) para previsualizar antes de importar.</p>
-        {% endif %}
+<section class="q-card" style="max-width: 720px; margin: 0 auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <div>
+            <p class="eyebrow" style="margin:0;">Seguimiento OC</p>
+            <h2 style="margin:0;">{{ page_title|default:"Importar Archivo Excel" }}</h2>
+        </div>
+        <a href="{% url 'supplyhub:seguimiento_oc' %}" class="btn-secondary">← Volver</a>
     </div>
 
     {% if messages %}
@@ -21,30 +20,44 @@
         </div>
     {% endif %}
 
-    <form method="post" enctype="multipart/form-data" style="margin-top: 2rem;">
-        {% csrf_token %}
-
-        {% if form %}
-            <div style="margin-bottom: 2rem; padding: 1.5rem; border: 1px dashed #ccc; border-radius: 8px; background: #fafafa;">
+    {% if form %}
+        <p class="muted">Sube el archivo Excel correspondiente para actualizar los datos en SupplyHub.</p>
+        <form method="post" enctype="multipart/form-data" style="margin-top: 1.5rem;">
+            {% csrf_token %}
+            <div style="margin-bottom: 1.5rem; padding: 1.5rem; border: 1px dashed #ccc; border-radius: 8px; background: #fafafa;">
                 {{ form.as_p }}
             </div>
-            <div style="display: flex; gap: 1rem; align-items: center; margin-top: 1.5rem;">
-                <button type="submit" style="padding: 0.5rem 1.25rem; background-color: #e6007e; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600;">
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <button type="submit" style="padding: 0.625rem 1.5rem; background-color: #e6007e; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600;">
                     Importar Archivo
                 </button>
-                <a href="{% url 'supplyhub:seguimiento_oc' %}" style="padding: 0.5rem 1.25rem; background-color: #e5e7eb; color: #374151; text-decoration: none; border-radius: 4px; display: inline-block; font-weight: 500;">
+                <a href="{% url 'supplyhub:seguimiento_oc' %}" style="padding: 0.625rem 1.5rem; background-color: #e5e7eb; color: #374151; text-decoration: none; border-radius: 4px; font-weight: 500;">
                     Cancelar
                 </a>
             </div>
-        {% else %}
-            <div style="margin-bottom: 2rem;">
-                <label for="archivo" style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: #374151;">
+        </form>
+    {% else %}
+        <div style="margin-top: 1.25rem;">
+            <label for="selectTipoImportarPagina" style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: #374151;">
+                Tipo de layout a importar:
+            </label>
+            <select id="selectTipoImportarPagina" class="q-input" style="width: 100%; max-width: 500px; margin-bottom: 1.5rem;">
+                <option value="qes">1. Reporte Oracle QES Open PO (con vista previa)</option>
+                <option value="minmax">2. Inventario MIN–MAX / Stock</option>
+            </select>
+        </div>
+
+        <!-- Formulario QES Open PO -->
+        <form id="formPaginaQES" method="post" action="{% url 'supplyhub:importar_oc' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div style="margin-bottom: 1.5rem;">
+                <label for="archivo_qes" style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: #374151;">
                     Archivo Excel (QES Open Purchase Order Report):
                 </label>
                 <input
                     type="file"
                     name="archivo"
-                    id="archivo"
+                    id="archivo_qes"
                     accept=".xlsx,.xls"
                     required
                     style="display: block; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 4px; width: 100%; max-width: 500px; background: white;"
@@ -54,7 +67,7 @@
                 </p>
             </div>
 
-            <div style="display: flex; gap: 1rem; align-items: center; margin-top: 1.5rem;">
+            <div style="display: flex; gap: 1rem; align-items: center;">
                 <button type="submit" style="padding: 0.625rem 1.5rem; background-color: #e6007e; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 0.9375rem;">
                     Previsualizar Importación
                 </button>
@@ -63,16 +76,53 @@
                 </a>
             </div>
 
-            <div style="margin-top: 3rem; padding: 1.5rem; background-color: #f9fafb; border-radius: 8px; border: 1px solid #e5e7eb;">
-                <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 1rem; color: #111827;">Instrucciones</h3>
+            <div style="margin-top: 2rem; padding: 1.25rem; background-color: #f9fafb; border-radius: 8px; border: 1px solid #e5e7eb;">
+                <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem; color: #111827;">Instrucciones QES Open PO</h3>
                 <ul style="list-style: disc; margin-left: 1.5rem; color: #4b5563; line-height: 1.75;">
                     <li>El archivo debe ser el reporte <strong>QES Open Purchase Order Report by Buyer</strong> exportado desde Oracle.</li>
                     <li>Columnas requeridas: <code>Po Number</code>, <code>Release Number</code>, <code>Line Number</code>, <code>Supplier Name</code>, <code>Ship To Org Name</code>, entre otras.</li>
-                    <li>La previsualización mostrará qué registros son nuevos, actualizaciones o duplicados antes de confirmar.</li>
-                    <li>No se realizará ninguna modificación hasta que confirmes en el paso 2.</li>
+                    <li>La previsualización mostrará qué registros son nuevos o actualizaciones antes de confirmar.</li>
                 </ul>
             </div>
-        {% endif %}
-    </form>
+        </form>
+
+        <!-- Formulario MIN-MAX -->
+        <form id="formPaginaMinMax" method="post" action="{% url 'supplyhub:importar_min_max' %}" enctype="multipart/form-data" style="display:none;">
+            {% csrf_token %}
+            <div style="margin-bottom: 1.5rem;">
+                <label for="archivo_minmax" style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: #374151;">
+                    Archivo Excel (Inventario MIN–MAX / Stock):
+                </label>
+                <input
+                    type="file"
+                    name="archivo"
+                    id="archivo_minmax"
+                    accept=".xlsx,.xls"
+                    required
+                    style="display: block; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 4px; width: 100%; max-width: 500px; background: white;"
+                />
+                <p style="font-size: 0.875rem; color: #6b7280; margin-top: 0.5rem;">
+                    Actualiza el inventario disponible y parámetros MIN–MAX de las partidas abiertas.
+                </p>
+            </div>
+
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <button type="submit" style="padding: 0.625rem 1.5rem; background-color: #e6007e; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 0.9375rem;">
+                    Importar Inventario MIN–MAX
+                </button>
+                <a href="{% url 'supplyhub:seguimiento_oc' %}" style="padding: 0.625rem 1.5rem; background-color: #e5e7eb; color: #374151; text-decoration: none; border-radius: 4px; display: inline-block; font-weight: 500; font-size: 0.9375rem;">
+                    Cancelar
+                </a>
+            </div>
+        </form>
+
+        <script>
+        document.getElementById('selectTipoImportarPagina')?.addEventListener('change', function() {
+            const esMinMax = this.value === 'minmax';
+            document.getElementById('formPaginaQES').style.display = esMinMax ? 'none' : 'block';
+            document.getElementById('formPaginaMinMax').style.display = esMinMax ? 'block' : 'none';
+        });
+        </script>
+    {% endif %}
 </section>
 {% endblock %}

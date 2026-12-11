@@ -8,7 +8,16 @@ from django.db import transaction
 from supplyhub.models import HistorialDecisionRFQ, HistorialEstadoRFQ, RFQCapex
 
 
-CONTROL_FIELDS = ('comparativa', 'proveedor_seleccionado', 'numero_oc', 'fecha_oc', 'fecha_tentativa_entrega', 'fecha_entrega', 'en_tiempo', 'tiempo_total')
+CONTROL_FIELDS = (
+    "comparativa",
+    "proveedor_seleccionado",
+    "numero_oc",
+    "fecha_oc",
+    "fecha_tentativa_entrega",
+    "fecha_entrega",
+    "en_tiempo",
+    "tiempo_total",
+)
 
 
 def _plain(value: str) -> str:
@@ -39,15 +48,26 @@ def normalize_plant(raw: str) -> str | None:
 def actor_from_request(request) -> str:
     """La identidad de negocio es la nómina cuando está disponible."""
     corporate = str(request.session.get("sh_usuario", "") or "").strip()
-    
+
     # Se ignora "0" porque es el valor por defecto de desarrollo sin nómina
     if corporate and corporate != "0":
         return corporate
-        
+
     user = getattr(request, "user", None)
     if user is not None and getattr(user, "is_authenticated", False):
         return str(user.get_username() or "").strip()
     return ""
+
+
+def calcular_metricas_rfq(rfq: RFQCapex) -> None:
+    """Calcula automáticamente En Tiempo (SI/NO) y Tiempo Total (días)."""
+    if rfq.fecha_entrega and rfq.fecha_tentativa_entrega:
+        rfq.en_tiempo = "SI" if rfq.fecha_entrega <= rfq.fecha_tentativa_entrega else "NO"
+    elif not rfq.en_tiempo:
+        rfq.en_tiempo = ""
+
+    if rfq.fecha_entrega and rfq.fecha_oc:
+        rfq.tiempo_total = max((rfq.fecha_entrega - rfq.fecha_oc).days, 0)
 
 
 @transaction.atomic
@@ -71,6 +91,7 @@ def create_rfq(*, cleaned_data: dict, actor: str) -> RFQCapex:
     for field in CONTROL_FIELDS:
         if field in cleaned_data:
             setattr(rfq, field, cleaned_data[field])
+    calcular_metricas_rfq(rfq)
     rfq.save()
     HistorialEstadoRFQ.objects.create(
         rfq=rfq,
@@ -106,6 +127,7 @@ def update_rfq(*, instance: RFQCapex, cleaned_data: dict, actor: str) -> RFQCape
     for field in CONTROL_FIELDS:
         if field in cleaned_data:
             setattr(instance, field, cleaned_data[field])
+    calcular_metricas_rfq(instance)
     instance.planta_origen = dict(RFQCapex.Planta.choices).get(
         instance.planta, instance.planta
     )

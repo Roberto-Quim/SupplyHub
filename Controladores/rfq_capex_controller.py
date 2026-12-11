@@ -2,7 +2,6 @@ from django.contrib import messages
 from django.db.models import Q
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 
 from supplyhub.services.importacion_rfq_service import importar_rfq_capex_excel
 from supplyhub.services.prevision_rfq_service import previsualizar_rfq_excel
@@ -22,7 +21,6 @@ from supplyhub.services.exportacion_service import exportar_rfq_excel
 
 RFQ_ROUTE = "/hub/rfq-capex/"
 
-# En Controladores/rfq_capex_controller.py
 
 @supplyhub_route_required(RFQ_ROUTE)
 def rfq_capex_import(request):
@@ -67,6 +65,7 @@ def rfq_capex_import(request):
         "page_title": "Importar RFQ / CAPEX desde Excel",
     })
 
+
 @supplyhub_route_required(RFQ_ROUTE)
 def rfq_capex_index(request):
     qs = RFQCapex.objects.all()
@@ -74,7 +73,6 @@ def rfq_capex_index(request):
     query = (request.GET.get("q") or "").strip()
     estado = (request.GET.get("estado") or "").strip()
     planta = (request.GET.get("planta") or "").strip()
-    decision = (request.GET.get("decision") or "").strip()
 
     if query:
         qs = qs.filter(
@@ -82,13 +80,13 @@ def rfq_capex_index(request):
             | Q(descripcion__icontains=query)
             | Q(solicitante__icontains=query)
             | Q(clave_capex__icontains=query)
+            | Q(proveedor_seleccionado__icontains=query)
+            | Q(numero_oc__icontains=query)
         )
     if estado:
         qs = qs.filter(estado=estado)
     if planta:
         qs = qs.filter(planta=planta)
-    if decision:
-        qs = qs.filter(decision_seguimiento=decision)
 
     context = {
         "page_title": "RFQ / CAPEX",
@@ -96,10 +94,8 @@ def rfq_capex_index(request):
         "query": query,
         "selected_estado": estado,
         "selected_planta": planta,
-        "selected_decision": decision,
         "estado_choices": RFQCapex.Estado.choices,
         "planta_choices": RFQCapex.Planta.choices,
-        "decision_choices": RFQCapex.Decision.choices,
         "stats": kpis_rfq_capex(),
     }
     return render(request, "rfq_capex/index.html", context)
@@ -110,7 +106,6 @@ def rfq_capex_create(request):
     form = RFQCapexForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         cleaned_data = form.cleaned_data.copy()
-        # Limpiar el carácter '#' para guardar números limpios de RFQ
         if "rfq" in cleaned_data and cleaned_data["rfq"]:
             cleaned_data["rfq"] = str(cleaned_data["rfq"]).replace("#", "").strip()
 
@@ -158,6 +153,17 @@ def rfq_capex_edit(request, pk: int):
 
 
 @supplyhub_route_required(RFQ_ROUTE)
+def rfq_capex_delete(request, pk: int):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    rfq = get_object_or_404(RFQCapex, pk=pk)
+    numero = rfq.rfq
+    rfq.delete()
+    messages.success(request, f"RFQ #{numero} eliminado correctamente.")
+    return redirect("supplyhub:rfq_capex_index")
+
+
+@supplyhub_route_required(RFQ_ROUTE)
 def rfq_capex_detail(request, pk: int):
     rfq = get_object_or_404(RFQCapex, pk=pk)
     return render(
@@ -166,12 +172,6 @@ def rfq_capex_detail(request, pk: int):
         {
             "rfq_obj": rfq,
             "estado_form": RFQEstadoForm(initial={"estado": rfq.estado}),
-            "decision_form": RFQDecisionForm(
-                initial={
-                    "decision_seguimiento": rfq.decision_seguimiento,
-                    "proveedor_seleccionado": rfq.proveedor_seleccionado,
-                }
-            ),
         },
     )
 
@@ -202,35 +202,25 @@ def rfq_capex_decision(request, pk: int):
     rfq = get_object_or_404(RFQCapex, pk=pk)
     form = RFQDecisionForm(request.POST)
     if form.is_valid():
-        # Obtener la decisión soportando ambas llaves
-        new_decision = form.cleaned_data.get("decision_seguimiento") or form.cleaned_data.get("decision")
         change_decision(
             instance=rfq,
-            new_decision=new_decision,
+            new_decision=form.cleaned_data["decision_seguimiento"],
             actor=actor_from_request(request),
             reason=form.cleaned_data.get("motivo", ""),
-            selected_supplier=form.cleaned_data.get("proveedor_seleccionado", ""),
+            selected_supplier=form.cleaned_data.get("proveedor_seleccionado"),
         )
-        messages.success(request, "Decisión de seguimiento actualizada.")
+        messages.success(request, "Decisión registrada.")
     else:
-        messages.error(request, "No fue posible actualizar la decisión.")
+        messages.error(request, "No fue posible guardar la decisión.")
     return redirect("supplyhub:rfq_capex_detail", pk=pk)
+
 
 @supplyhub_route_required(RFQ_ROUTE)
 def rfq_capex_export(request):
-    """
-    Descarga un archivo Excel con los RFQ actualmente filtrados.
-    Acepta los mismos parámetros GET que rfq_capex_index (q, estado, planta, decision).
-    """
-    from django.http import HttpResponse
-    from datetime import datetime
-
     qs = RFQCapex.objects.all()
-
-    query    = (request.GET.get("q")        or "").strip()
-    estado   = (request.GET.get("estado")   or "").strip()
-    planta   = (request.GET.get("planta")   or "").strip()
-    decision = (request.GET.get("decision") or "").strip()
+    query = (request.GET.get("q") or "").strip()
+    estado = (request.GET.get("estado") or "").strip()
+    planta = (request.GET.get("planta") or "").strip()
 
     if query:
         qs = qs.filter(
@@ -238,21 +228,12 @@ def rfq_capex_export(request):
             | Q(descripcion__icontains=query)
             | Q(solicitante__icontains=query)
             | Q(clave_capex__icontains=query)
+            | Q(proveedor_seleccionado__icontains=query)
+            | Q(numero_oc__icontains=query)
         )
     if estado:
         qs = qs.filter(estado=estado)
     if planta:
         qs = qs.filter(planta=planta)
-    if decision:
-        qs = qs.filter(decision_seguimiento=decision)
 
-    xlsx_bytes = exportar_rfq_excel(qs)
-    fecha = datetime.today().strftime("%Y%m%d")
-    filename = f"RFQ_CAPEX_{fecha}.xlsx"
-
-    response = HttpResponse(
-        xlsx_bytes,
-        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    )
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
-    return response
+    return exportar_rfq_excel(qs)

@@ -9,8 +9,6 @@
         </div>
         <div>
             <a href="{% url 'supplyhub:importar_rfq_capex' %}" style="padding: 0.5rem 1rem; background-color: #10b981; color: white; text-decoration: none; border-radius: 4px; font-weight: bold; margin-right: 0.5rem;">
-    📥 Importar Excel
-</a>style="padding: 0.5rem 1rem; background-color: #10b981; color: white; text-decoration: none; border-radius: 4px; font-weight: bold; margin-right: 0.5rem;">
                 📥 Importar Excel
             </a>
             <a href="{% url 'supplyhub:rfq_capex_index' %}" style="padding: 0.5rem 1rem; background-color: #e5e7eb; color: #374151; text-decoration: none; border-radius: 4px;">
@@ -19,7 +17,7 @@
         </div>
     </div>
 
-    <!-- Panel de Autocompletado para Edith (Solo al crear nuevo) -->
+    <!-- Panel de Autocompletado para Edith (Form Approvals) -->
     {% if not editing %}
     <details style="margin-bottom: 1.5rem; padding: 1rem; background: #f9fafb; border: 1px dashed #d1d5db; border-radius: 6px;">
         <summary style="cursor: pointer; font-weight: bold; color: #e6007e;">📋 Autocompletar pegando correo de Form Approvals</summary>
@@ -69,7 +67,7 @@
             </div>
         </div>
 
-        <h3 style="color: #e6007e; border-bottom: 2px solid #f3f4f6; padding-bottom: 0.5rem;">Control y Seguimiento (Edith)</h3>
+        <h3 style="color: #e6007e; border-bottom: 2px solid #f3f4f6; padding-bottom: 0.5rem;">Control y Seguimiento</h3>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
             <div style="grid-column: span 2;">
                 <label><strong>Comparativa (Link Drive/Docs):</strong></label>
@@ -96,11 +94,11 @@
                 {{ form.fecha_entrega }}
             </div>
             <div>
-                <label><strong>En Tiempo (SI / NO):</strong></label>
+                <label><strong>En Tiempo (SI / NO — cálculo automático):</strong></label>
                 {{ form.en_tiempo }}
             </div>
             <div>
-                <label><strong>Tiempo Total (Días):</strong></label>
+                <label><strong>Tiempo Total (Días — cálculo automático):</strong></label>
                 {{ form.tiempo_total }}
             </div>
         </div>
@@ -114,8 +112,7 @@
 <script>
 document.getElementById('btnAutocompletar')?.addEventListener('click', function() {
     const text = document.getElementById('textoCorreo').value;
-    
-    // Extracción por patrones de Expresiones Regulares
+
     const rfq = text.match(/PEDIDO\s*#?(\d+)/i);
     if(rfq && document.querySelector('[name="rfq"]')) {
         document.querySelector('[name="rfq"]').value = rfq[1];
@@ -155,6 +152,27 @@ document.getElementById('btnAutocompletar')?.addEventListener('click', function(
             document.querySelector('[name="planta"]').value = 'MAQ_RA';
         }
     }
+});
+
+function recalcularTiemposRFQ() {
+    const fOc = document.querySelector('[name="fecha_oc"]')?.value;
+    const fTent = document.querySelector('[name="fecha_tentativa_entrega"]')?.value;
+    const fEnt = document.querySelector('[name="fecha_entrega"]')?.value;
+    const enTiempoInput = document.querySelector('[name="en_tiempo"]');
+    const tiempoTotalInput = document.querySelector('[name="tiempo_total"]');
+
+    if (fEnt && fTent && enTiempoInput) {
+        enTiempoInput.value = (fEnt <= fTent) ? 'SI' : 'NO';
+    }
+    if (fEnt && fOc && tiempoTotalInput) {
+        const diffMs = new Date(fEnt + 'T00:00:00') - new Date(fOc + 'T00:00:00');
+        const days = Math.max(Math.round(diffMs / 86400000), 0);
+        tiempoTotalInput.value = days;
+    }
+}
+
+['fecha_oc', 'fecha_tentativa_entrega', 'fecha_entrega'].forEach(name => {
+    document.querySelector(`[name="${name}"]`)?.addEventListener('change', recalcularTiemposRFQ);
 });
 </script>
 {% endblock %}

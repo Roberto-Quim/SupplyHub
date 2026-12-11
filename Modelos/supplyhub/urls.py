@@ -15,6 +15,7 @@ from Controladores.rfq_capex_controller import (
     rfq_capex_index,
     rfq_capex_create,
     rfq_capex_edit,
+    rfq_capex_delete,
     rfq_capex_detail,
     rfq_capex_status,
     rfq_capex_decision,
@@ -39,6 +40,7 @@ urlpatterns = [
     path("hub/rfq-capex/exportar/", rfq_capex_export, name="exportar_rfq_capex"),
     path("hub/rfq-capex/<int:pk>/", rfq_capex_detail, name="rfq_capex_detail"),
     path("hub/rfq-capex/<int:pk>/editar/", rfq_capex_edit, name="rfq_capex_edit"),
+    path("hub/rfq-capex/<int:pk>/eliminar/", rfq_capex_delete, name="rfq_capex_delete"),
     path("hub/rfq-capex/<int:pk>/estado/", rfq_capex_status, name="rfq_capex_status"),
     path("hub/rfq-capex/<int:pk>/decision/", rfq_capex_decision, name="rfq_capex_decision"),
 
@@ -49,6 +51,7 @@ urlpatterns = [
     path("hub/seguimiento-oc/exportar/", exportar_oc_view, name="exportar_oc"),
     path("hub/seguimiento-oc/alertas/", alertas_oc_view, name="alertas_oc"),
     path("hub/seguimiento-oc/inventario/", tracking.importar_min_max_view, name="importar_min_max"),
+    path("hub/seguimiento-oc/supplier-sites/importar/", tracking.importar_supplier_sites_view, name="importar_supplier_sites"),
     path("hub/seguimiento-oc/recordatorios/", tracking.recordatorios_view, name="recordatorios"),
     path("hub/seguimiento-oc/<int:pk>/", seguimiento_oc_detalle, name="seguimiento_oc_detalle"),
     path("hub/seguimiento-oc/<int:pk>/supplier-site/", tracking.asignar_supplier_site, name="asignar_supplier_site"),

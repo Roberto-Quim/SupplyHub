@@ -174,11 +174,15 @@ def _sync(mailbox):
             params['pageToken']=page
         data = http('GET',API+'/messages',headers=headers,params=params)
         for item in data.get('messages',[]):
-            if GmailResponse.objects.filter(mailbox=mailbox,message_id=item['id']).exists():
-                continue
-            message = http('GET',API+'/messages/'+item['id'],headers=headers,params={'format':'full'})
-            added += bool(ingest(mailbox,message))
-        page = data.get('nextPageToken')
+         if GmailResponse.objects.filter(mailbox=mailbox,message_id=item['id']).exists():
+             continue
+         try:
+             message = http('GET',API+'/messages/'+item['id'],headers=headers,params={'format':'full'})
+             added += bool(ingest(mailbox,message))
+         except GmailError as exc:
+             if 'HTTP 403' in str(exc):
+                 continue
+             raise
         if not page:
             break
     return added
