@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.db.models import Q
 from django.http import HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
+from datetime import date
 
 from supplyhub.forms import RFQCapexForm, RFQDecisionForm, RFQEstadoForm
 from supplyhub.models import RFQCapex
@@ -239,9 +240,10 @@ def rfq_capex_export(request):
     if isinstance(contenido, HttpResponse):
         return contenido
 
+    filename = f"RFQ_CAPEX_{date.today().isoformat()}.xlsx"
     response = HttpResponse(
         contenido,
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-    response["Content-Disposition"] = 'attachment; filename="rfq_capex.xlsx"'
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
