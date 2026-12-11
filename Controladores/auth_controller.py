@@ -194,10 +194,16 @@ def active_directory_login_view(request: HttpRequest) -> HttpResponse:
                 messages.error(request, DENIED_MESSAGE)
                 return redirect("login")
 
-        # Si AD obtuvo nómina, también se usa como username corporativo.
+       # Si AD obtuvo nómina, unificar con el usuario corporativo de nómina.
         if employee_number and user.username != employee_number:
-            user.username = employee_number
-            user.save(update_fields=["username"])
+            UserModel = type(user)
+            existing_corp = UserModel.objects.filter(username=employee_number).first()
+            if existing_corp is not None:
+                user.delete()
+                user = existing_corp
+            else:
+                user.username = employee_number
+                user.save(update_fields=["username"])
 
         login(
             request,
