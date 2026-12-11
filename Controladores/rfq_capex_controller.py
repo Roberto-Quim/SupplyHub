@@ -1,14 +1,15 @@
 from django.contrib import messages
 from django.db.models import Q
-from django.http import HttpResponseNotAllowed
+from django.http import HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
-
-from supplyhub.services.importacion_rfq_service import importar_rfq_capex_excel
-from supplyhub.services.prevision_rfq_service import previsualizar_rfq_excel
 
 from supplyhub.forms import RFQCapexForm, RFQDecisionForm, RFQEstadoForm
 from supplyhub.models import RFQCapex
+from supplyhub.services.exportacion_service import exportar_rfq_excel
+from supplyhub.services.importacion_rfq_service import importar_rfq_capex_excel
+from supplyhub.services.kpis_service import kpis_rfq_capex
 from supplyhub.services.permission_guard import supplyhub_route_required
+from supplyhub.services.prevision_rfq_service import previsualizar_rfq_excel
 from supplyhub.services.rfq_capex_service import (
     actor_from_request,
     change_decision,
@@ -16,8 +17,6 @@ from supplyhub.services.rfq_capex_service import (
     create_rfq,
     update_rfq,
 )
-from supplyhub.services.kpis_service import kpis_rfq_capex
-from supplyhub.services.exportacion_service import exportar_rfq_excel
 
 RFQ_ROUTE = "/hub/rfq-capex/"
 
@@ -236,4 +235,13 @@ def rfq_capex_export(request):
     if planta:
         qs = qs.filter(planta=planta)
 
-    return exportar_rfq_excel(qs)
+    contenido = exportar_rfq_excel(qs)
+    if isinstance(contenido, HttpResponse):
+        return contenido
+
+    response = HttpResponse(
+        contenido,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = 'attachment; filename="rfq_capex.xlsx"'
+    return response

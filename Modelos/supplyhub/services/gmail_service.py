@@ -163,26 +163,27 @@ def ingest(mailbox, message):
 
 def _sync(mailbox):
     token = access_token(mailbox)
-    headers = {'Authorization':'Bearer '+token}
+    headers = {'Authorization': 'Bearer ' + token}
     query = 'in:inbox newer_than:30d -from:(@questum.com)'
     page = None
     added = 0
     # Sincronización manual acotada; los IDs evitan duplicar al repetir.
     for _ in range(5):
-        params = {'q':query,'maxResults':50}
+        params = {'q': query, 'maxResults': 50}
         if page:
-            params['pageToken']=page
-        data = http('GET',API+'/messages',headers=headers,params=params)
-        for item in data.get('messages',[]):
-         if GmailResponse.objects.filter(mailbox=mailbox,message_id=item['id']).exists():
-             continue
-         try:
-             message = http('GET',API+'/messages/'+item['id'],headers=headers,params={'format':'full'})
-             added += bool(ingest(mailbox,message))
-         except GmailError as exc:
-             if 'HTTP 403' in str(exc):
-                 continue
-             raise
+            params['pageToken'] = page
+        data = http('GET', API + '/messages', headers=headers, params=params)
+        page = data.get('nextPageToken')
+        for item in data.get('messages', []):
+            if GmailResponse.objects.filter(mailbox=mailbox, message_id=item['id']).exists():
+                continue
+            try:
+                message = http('GET', API + '/messages/' + item['id'], headers=headers, params={'format': 'full'})
+                added += bool(ingest(mailbox, message))
+            except GmailError as exc:
+                if 'HTTP 403' in str(exc):
+                    continue
+                raise
         if not page:
             break
     return added
