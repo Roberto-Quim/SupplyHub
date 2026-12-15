@@ -22,6 +22,13 @@ _GREEN = "D1FAE5"   # Fila completada
 _AMBER = "FEF3C7"   # Fila en tiempo / advertencia
 
 
+def _safe_excel_cell(value):
+    """Neutraliza fórmulas en celdas de texto libre para evitar formula injection."""
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
 def _header_style(ws, row: int, columns: list[str]) -> None:
     """Aplica estilo de cabecera corporativo a la fila indicada."""
     fill = PatternFill(fill_type="solid", fgColor=_PINK)
@@ -91,7 +98,7 @@ def exportar_rfq_excel(queryset) -> bytes:
     today = datetime.today().date()
 
     for rfq in queryset:
-        row_data = [extractor(rfq) for _, extractor in RFQ_COLUMNS]
+        row_data = [_safe_excel_cell(extractor(rfq)) for _, extractor in RFQ_COLUMNS]
         ws.append(row_data)
 
         # Color de fila según estado
@@ -177,7 +184,7 @@ def exportar_oc_excel(queryset_ordenes) -> bytes:
     )
 
     for linea in lineas:
-        row_data = [extractor(linea) for _, extractor in OC_COLUMNS]
+        row_data = [_safe_excel_cell(extractor(linea)) for _, extractor in OC_COLUMNS]
         ws.append(row_data)
 
         # Semáforo visual
@@ -210,9 +217,9 @@ def exportar_oc_excel(queryset_ordenes) -> bytes:
         pendientes_count = orden.lineas.filter(cantidad_pendiente__gt=0).count()
         vencidas = orden.lineas.filter(cantidad_pendiente__gt=0, fecha_original__lt=hoy).count()
         ws2.append([
-            orden.numero_oc,
-            orden.proveedor,
-            orden.get_planta_normalizada_display(),
+            _safe_excel_cell(orden.numero_oc),
+            _safe_excel_cell(orden.proveedor),
+            _safe_excel_cell(orden.get_planta_normalizada_display()),
             total,
             completadas,
             pendientes_count,

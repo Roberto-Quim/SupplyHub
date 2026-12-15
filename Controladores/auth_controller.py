@@ -7,6 +7,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.backends import ModelBackend
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -194,16 +195,28 @@ def active_directory_login_view(request: HttpRequest) -> HttpResponse:
                 messages.error(request, DENIED_MESSAGE)
                 return redirect("login")
 
-       # Si AD obtuvo nómina, unificar con el usuario corporativo de nómina.
+        # Si AD obtuvo nómina, unificar con el usuario corporativo de nómina.
         if employee_number and user.username != employee_number:
             UserModel = type(user)
-            existing_corp = UserModel.objects.filter(username=employee_number).first()
-            if existing_corp is not None:
-                user.delete()
-                user = existing_corp
-            else:
-                user.username = employee_number
-                user.save(update_fields=["username"])
+            with transaction.atomic():
+                existing_corp = (
+                    UserModel.objects.select_for_update()
+                    .filter(username=employee_number)
+                    .first()
+                )
+                if existing_corp is not None:
+                    for field in ("email", "first_name", "last_name"):
+                        val = getattr(user, field, "")
+                        if val and not getattr(existing_corp, field, ""):
+                            setattr(existing_corp, field, val)
+                    existing_corp.is_active = True
+                    existing_corp.save()
+                    if not user.gmailmailbox_set.exists():
+                        user.delete()
+                    user = existing_corp
+                else:
+                    user.username = employee_number
+                    user.save(update_fields=["username"])
 
         login(
             request,

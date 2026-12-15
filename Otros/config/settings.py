@@ -6,11 +6,12 @@ menú HUB/Administración y autorización por rutas.
 import sys
 from pathlib import Path
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
+if "test" not in sys.argv:
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+    except ImportError:
+        pass
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -77,6 +78,7 @@ AD_LDAP_USER_SEARCH_FILTER = get_env_value(
 AD_LDAP_USE_SSL = get_env_bool("AD_LDAP_USE_SSL", "True")
 AD_LDAP_START_TLS = get_env_bool("AD_LDAP_START_TLS", "False")
 AD_LDAP_TLS_VALIDATE = get_env_value("AD_LDAP_TLS_VALIDATE", "required").lower()
+AD_LDAP_TLS_CIPHERS = get_env_value("AD_LDAP_TLS_CIPHERS", "")
 
 PAYROLL_AUTH_ENABLED = get_env_bool("PAYROLL_AUTH_ENABLED", "False")
 
@@ -229,12 +231,12 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
-_secure_default = "False" if DEBUG else "True"
+_secure_default = "False" if (DEBUG or "test" in sys.argv) else "True"
 SECURE_SSL_REDIRECT = get_env_bool("DJANGO_SECURE_SSL_REDIRECT", _secure_default)
 SESSION_COOKIE_SECURE = get_env_bool("DJANGO_SESSION_COOKIE_SECURE", _secure_default)
 CSRF_COOKIE_SECURE = get_env_bool("DJANGO_CSRF_COOKIE_SECURE", _secure_default)
 SECURE_HSTS_SECONDS = get_env_int(
-    "DJANGO_SECURE_HSTS_SECONDS", 0 if DEBUG else 31536000
+    "DJANGO_SECURE_HSTS_SECONDS", 0 if (DEBUG or "test" in sys.argv) else 31536000
 )
 SECURE_HSTS_INCLUDE_SUBDOMAINS = get_env_bool(
     "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", _secure_default

@@ -82,6 +82,7 @@ class ActiveDirectoryLDAPBackend(BaseBackend):
 
         try:
             import ldap3
+            from ldap3.utils.conv import escape_filter_chars
 
             sam, bind_user = _normalize_username(username, domain)
             host, port, uri_ssl = _parse_server_uri(server_uri)
@@ -89,7 +90,11 @@ class ActiveDirectoryLDAPBackend(BaseBackend):
             tls = None
             if use_ssl or settings.AD_LDAP_START_TLS:
                 validate = ssl.CERT_REQUIRED if settings.AD_LDAP_TLS_VALIDATE == "required" else ssl.CERT_NONE
-                tls = ldap3.Tls(validate=validate, ciphers="DEFAULT:@SECLEVEL=1")
+                tls_kwargs = {"validate": validate}
+                ciphers = getattr(settings, "AD_LDAP_TLS_CIPHERS", "")
+                if ciphers:
+                    tls_kwargs["ciphers"] = ciphers
+                tls = ldap3.Tls(**tls_kwargs)
 
             server = ldap3.Server(host, port=port, use_ssl=use_ssl, tls=tls, get_info=ldap3.NONE)
             auto_bind = (
@@ -109,7 +114,7 @@ class ActiveDirectoryLDAPBackend(BaseBackend):
                 "givenName", "sn", "mail", "displayName", "sAMAccountName",
                 "userPrincipalName", *_EMPLOYEE_NUMBER_CANDIDATES,
             ]
-            search_filter = filter_tpl.replace("{username}", sam)
+            search_filter = filter_tpl.replace("{username}", escape_filter_chars(sam))
             conn.search(base_dn, search_filter, attributes=attrs)
             entry = conn.entries[0] if conn.entries else None
             values = {name: _value(entry, name) for name in attrs} if entry is not None else {}

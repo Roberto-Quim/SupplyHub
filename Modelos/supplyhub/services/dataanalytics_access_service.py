@@ -227,9 +227,9 @@ def resolve_assignment_payroll(id_usuario, id_perfil, *, correo='', no_nomina=''
     assignment = get_user_by_id(id_usuario)
     if not assignment or not assignment['activo'] or assignment['id_perfil'] != id_perfil:
         return ''
-    if correo and assignment['correo'].strip().casefold() != correo.strip().casefold():
-        return ''
     payroll = normalize_payroll(assignment['no_nomina'])
     if no_nomina and payroll != normalize_payroll(no_nomina):
+        return ''
+    if not no_nomina and correo and assignment['correo'].strip().casefold() != correo.strip().casefold():
         return ''
     return payroll
