@@ -149,7 +149,9 @@ if GOOGLE_OAUTH_ENABLED:
     ACCOUNT_EMAIL_VERIFICATION = "none"
     ACCOUNT_SIGNUP_REDIRECT_URL = "/"
     ACCOUNT_LOGOUT_REDIRECT_URL = "/login/"
-    ACCOUNT_DEFAULT_HTTP_PROTOCOL = "http" if DEBUG else "https"
+    ACCOUNT_DEFAULT_HTTP_PROTOCOL = (
+        "http" if DEBUG and not get_env_bool("FORCE_HTTPS_CALLBACK", "False") else "https"
+    )
 
 if AD_LDAP_ENABLED:
     try:
@@ -242,6 +244,8 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = get_env_bool(
     "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", _secure_default
 )
 SECURE_HSTS_PRELOAD = get_env_bool("DJANGO_SECURE_HSTS_PRELOAD", _secure_default)
+if get_env_bool("DJANGO_USE_X_FORWARDED_PROTO", "False") or not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 LOGGING = {
     "version": 1,
